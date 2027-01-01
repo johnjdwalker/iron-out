@@ -1,0 +1,111 @@
+// Skin, muscle, bone and organs. Wounds are balls placed in the dummy's rest pose, so they stay put while he moves.
+Shader "Iron/Flesh"
+{
+    Properties
+    {
+        _BaseColor("Tint", Color) = (1,1,1,1)
+        _Smooth("Smoothness", Range(0,1)) = .5
+        _Bump("Bump", Float) = .0006
+        _BumpScale("Bump scale", Float) = 260
+        [Enum(Skin,0,Muscle,1,Inside,2,Piece,3)] _Layer("Layer", Float) = 0
+        [Enum(UnityEngine.Rendering.CullMode)] _Cull("Cull", Float) = 2
+    }
+    SubShader
+    {
+        Tags { "RenderPipeline"="UniversalPipeline" "RenderType"="Opaque" "Queue"="Geometry" }
+        Cull [_Cull]
+        HLSLINCLUDE
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Core.hlsl"
+        #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
+        #include "IronNoise.hlsl"
+        CBUFFER_START(UnityPerMaterial)
+            float4 _BaseColor; float _Smooth, _Bump, _BumpScale, _Layer, _Cull;
+        CBUFFER_END
+        #define MAXW 32
+        float4 _Wounds[MAXW];   // rest position, radius
+        float4 _WoundKind[MAXW]; // x: depth 0..1, y: bruise only
+        float _WoundCount;
+        struct Attributes { float4 pos : POSITION; float3 n : NORMAL; float4 col : COLOR; float3 rest : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
+        struct Varyings { float4 cs : SV_POSITION; float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float3 rest : TEXCOORD2; float4 col : COLOR; float fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
+        Varyings Vert(Attributes v)
+        {
+            Varyings o = (Varyings)0; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
+            o.wp = TransformObjectToWorld(v.pos.xyz); o.cs = TransformWorldToHClip(o.wp); o.n = TransformObjectToWorldNormal(v.n); o.rest = v.rest; o.col = v.col; o.fog = ComputeFogFactor(o.cs.z); return o;
+        }
+        // x: how far inside an open wound (negative is outside), y: blood around it, z: bruise
+        float3 Wounds(float3 p, float n)
+        {
+            float3 r = float3(-1, 0, 0);
+            [loop] for (int i = 0; i < (int)_WoundCount; i++)
+            {
+                float3 q = p - _Wounds[i].xyz; float d = length(q), R = _Wounds[i].w; float4 k = _WoundKind[i];
+                float open = k.y > .5 ? -1 : (_Layer > .5 && _Layer < 2.5 ? R * (k.x * 1.25 - .55) : R) - d + (n - .5) * R * (_Layer > .5 && _Layer < 1.5 ? .7 - .6 * k.w : .7);
+                r.x = max(r.x, open);
+                float run = length(float3(q.x, q.y > 0 ? q.y : q.y * .38, q.z)); // blood runs downwards
+                r.y = max(r.y, saturate((R * 1.9 - run + (n - .5) * R * 2.2) / (R * .45)) * (k.y > .5 ? k.z : 1) * (_Layer > .5 && _Layer < 1.5 && d < R ? 1 - .8 * k.w : 1));   // an opened cheek shows clean muscle
+                r.z = max(r.z, saturate(1 - d / (R * 2.6)));
+            }
+            return r;
+        }
+        ENDHLSL
+        Pass
+        {
+            Name "Forward" Tags { "LightMode"="UniversalForward" }
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment Frag
+            #pragma multi_compile_instancing
+            #pragma multi_compile _ _MAIN_LIGHT_SHADOWS _MAIN_LIGHT_SHADOWS_CASCADE
+            #pragma multi_compile _ _ADDITIONAL_LIGHTS_VERTEX _ADDITIONAL_LIGHTS
+            #pragma multi_compile_fragment _ _SHADOWS_SOFT
+            #pragma multi_compile _ _CLUSTER_LIGHT_LOOP
+            #pragma multi_compile_fog
+            float4 Frag(Varyings i, bool front : SV_IsFrontFace) : SV_Target
+            {
+                UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
+                float fine = Noise3(i.rest * _BumpScale), n = Noise3(i.rest * 85) * .65 + fine * .35;
+                float3 w = Wounds(i.rest, n); if (_Layer < 1.5 || _Layer > 2.5) clip(-w.x);
+                float3 c = i.col.rgb * _BaseColor.rgb; float s = _Smooth;
+                bool hide = _Layer < .5 || _Layer > 2.5; float fur = hide ? saturate(i.col.a * 2 - 1) : 0;
+                if (hide)
+                {
+                    float st = Noise3(i.rest * float3(420, 62, 420) + fine * .6); c *= lerp(1, .35 + 1.3 * st, fur); n = lerp(n, st, fur * .8);
+                    s = lerp(_Smooth, .16, saturate(i.col.a * 2)); c = lerp(c, c * float3(.55, .30, .42), w.z * .75);
+                }
+                if (_Layer > .5 && _Layer < 1.5) { float a = Noise3(i.rest * float3(130, 24, 520) + fine * .35), b2 = Noise3(i.rest * float3(260, 40, 900)); c *= .45 + 1.05 * smoothstep(.25, .75, a * .65 + b2 * .35); c = lerp(c, float3(.60, .36, .28), smoothstep(.70, .82, b2) * .5); n = lerp(n, a, .8); }   // strands of muscle
+                float3 blood = float3(.17, .004, .004) * (.55 + .7 * n); float b = w.y * (hide ? .95 : .6);
+                c = lerp(c, blood, b); s = lerp(s, .86, b);
+                float edge = saturate(1 + w.x / .004) * (_Layer < 1.5 || _Layer > 2.5) * step(w.x, 0); c = lerp(c, float3(.09, .003, .003), edge * .8);
+                float3 N = normalize(front ? i.n : -i.n); if (!front) c = float3(.13, .008, .008) * (.6 + .8 * n);
+                N = BumpNormal(N, i.wp, n, _Bump * (1 + fur * 3));
+                InputData d = (InputData)0; d.positionWS = i.wp; d.normalWS = N; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.wp); d.shadowCoord = TransformWorldToShadowCoord(i.wp); d.bakedGI = SampleSH(N);
+                d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.cs); d.shadowMask = 1;
+                SurfaceData u = (SurfaceData)0; u.albedo = c; u.smoothness = s; u.occlusion = front ? 1 : .6; u.alpha = 1;
+                float4 o = UniversalFragmentPBR(d, u); o.rgb = MixFog(o.rgb, i.fog); return float4(o.rgb, 1);
+            }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "ShadowCaster" Tags { "LightMode"="ShadowCaster" } ColorMask 0
+            HLSLPROGRAM
+            #pragma vertex VertS
+            #pragma fragment FragS
+            #pragma multi_compile_instancing
+            float3 _LightDirection;
+            float4 VertS(Attributes v) : SV_POSITION { UNITY_SETUP_INSTANCE_ID(v); float3 w = TransformObjectToWorld(v.pos.xyz); float4 c = TransformWorldToHClip(ApplyShadowBias(w, TransformObjectToWorldNormal(v.n), _LightDirection)); return ApplyShadowClamping(c); }
+            float4 FragS() : SV_Target { return 0; }
+            ENDHLSL
+        }
+        Pass
+        {
+            Name "DepthOnly" Tags { "LightMode"="DepthOnly" } ColorMask R
+            HLSLPROGRAM
+            #pragma vertex Vert
+            #pragma fragment FragD
+            #pragma multi_compile_instancing
+            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; if (_Layer < 1.5 || _Layer > 2.5) clip(-Wounds(i.rest, n).x); return i.cs.z; }
+            ENDHLSL
+        }
+    }
+}
