@@ -24,7 +24,7 @@ public partial class GoreDummy
         if (!CanTalk) { Hush(); return; } float now = hp - drain; int off = 0; for (int k = 3; k < 9; k++) if (parts[k].cut) off++; bool arm = off > gone; gone = off; bool hurt = arm || now < health - 1.1f; health = hurt || now > health ? now : health;
         if (hurt) { hurtBefore = true; if (Time.time > cussAt) { cussAt = Time.time + Random.Range(2.4f, 3.6f); Chatter(arm ? "arm" : "ow"); } }
         else if ((quiet -= dt) <= 0 && !Reload.Playing && Sees()) { bool back = Time.time - sawAt > 6 || Lines == 0; sawAt = Time.time; if (back || quiet < -greet) { greet = Random.Range(13f, 22f); Chatter(hurtBefore ? "mad" : "hey"); } } else if (quiet <= 0 && Sees()) sawAt = Time.time;
-        if (wordsLeft > 0 && words) { var h = parts[Head].rb.transform.position + Vector3.up * .34f; var b = PlayerBody.I; words.transform.SetPositionAndRotation(h, b ? Quaternion.LookRotation(Vector3.ProjectOnPlane(h - b.head.position, Vector3.up) + Vector3.forward * .001f) : Quaternion.identity); if ((wordsLeft -= dt) <= 0) words.gameObject.SetActive(false); }
+        if (wordsLeft > 0 && words) { var h = parts[Head].rb.transform.position + Vector3.up * .44f; var b = PlayerBody.I; words.transform.SetPositionAndRotation(h, b ? Quaternion.LookRotation(Vector3.ProjectOnPlane(h - b.head.position, Vector3.up) + Vector3.forward * .001f) : Quaternion.identity); if ((wordsLeft -= dt) <= 0) words.gameObject.SetActive(false); }
     }
     float greet = 16;
 }

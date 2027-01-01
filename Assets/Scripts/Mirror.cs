@@ -11,7 +11,9 @@ public class Mirror : MonoBehaviour
     void Start()
     {
         Picture = new RenderTexture(576, 1088, 24) { antiAliasing = 2, name = "Mirror" }; cam = new GameObject("Mirror camera").AddComponent<Camera>(); cam.transform.SetParent(transform, false); cam.enabled = false; cam.targetTexture = Picture; cam.stereoTargetEye = StereoTargetEyeMask.None; cam.clearFlags = CameraClearFlags.SolidColor; cam.backgroundColor = new Color(.02f, .02f, .03f); cam.cullingMask = ~LayerMask.GetMask("Player"); cam.depth = -5; var u = cam.GetUniversalAdditionalCameraData(); u.renderShadows = false; u.renderPostProcessing = false; u.allowXRRendering = false;
-        var p = PlayerBody.I; twin = new GameObject("Your reflection") { layer = LayerMask.NameToLayer("Mirror") }.AddComponent<SkinnedMeshRenderer>(); twin.transform.SetParent(p.skin.transform.parent, false); twin.sharedMesh = p.skin.sharedMesh; var b = (Transform[])p.bones.Clone(); b[2] = p.mirrorHead; twin.bones = b; twin.rootBone = b[1]; twin.localBounds = p.skin.localBounds; twin.sharedMaterial = p.skin.sharedMaterial; twin.enabled = false;
+        var p = PlayerBody.I; var copy = Instantiate(p.skin.gameObject, p.skin.transform.parent); copy.name = "Your reflection"; copy.layer = LayerMask.NameToLayer("Mirror"); twin = copy.GetComponent<SkinnedMeshRenderer>(); var b = p.skin.bones; for (int k = 0; k < b.Length; k++) if (b[k] == p.bones[2]) b[k] = p.mirrorHead; twin.bones = b; twin.enabled = false;
+        // your eyes, the same ones he has
+        var pf = DummyStand.I.prefab; foreach (var o in pf.organs) { if (!o || !o.name.Contains("Eye")) continue; var g = new GameObject("Your " + o.name) { layer = copy.layer }; g.transform.SetParent(p.mirrorHead, false); g.transform.localPosition = pf.transform.InverseTransformPoint(o.position) - PlayerBody.Rest[2]; g.transform.localRotation = Quaternion.Inverse(pf.transform.rotation) * o.rotation; g.transform.localScale = o.lossyScale; g.AddComponent<MeshFilter>().sharedMesh = o.GetComponent<MeshFilter>().sharedMesh; g.AddComponent<MeshRenderer>().sharedMaterials = o.GetComponent<MeshRenderer>().sharedMaterials; }
     }
     void LateUpdate()
     {

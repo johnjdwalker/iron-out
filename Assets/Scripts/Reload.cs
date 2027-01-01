@@ -89,7 +89,7 @@ public partial class Reload : MonoBehaviour
 public class AmmoBelt : MonoBehaviour
 {
     public static AmmoBelt I; PlayerBody B; Reload now; bool right; readonly Transform[] slots = new Transform[3]; readonly float[] back = new float[3]; Transform belt;
-    public static void Put(PlayerBody b) { I = b.gameObject.AddComponent<AmmoBelt>(); I.B = b; I.belt = Instantiate(Resources.Load<GameObject>("Ammo/Belt"), b.bones[0], false).transform; I.belt.name = "Ammo belt"; I.belt.localPosition = new Vector3(0, .115f, 0); foreach (var t in I.belt.GetComponentsInChildren<Transform>()) t.gameObject.layer = b.gameObject.layer; }
+    public static void Put(PlayerBody b) { I = b.gameObject.AddComponent<AmmoBelt>(); I.B = b; I.belt = Instantiate(Resources.Load<GameObject>("Ammo/Belt"), b.bones[0], false).transform; I.belt.name = "Ammo belt"; I.belt.localPosition = new Vector3(0, .115f, 0); foreach (var r in I.belt.GetComponentsInChildren<Renderer>()) r.gameObject.layer = 0; }
     static Reload Of(Hand h) { var g = h.held && h.held.main == h ? h.held.GetComponent<Gun>() : null; return g && g.re && g.re.feed != Reload.Feed.None ? g.re : null; }
     void LateUpdate()
     {
