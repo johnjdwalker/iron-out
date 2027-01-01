@@ -79,7 +79,7 @@ public class Weapon : MonoBehaviour
     // ------------------------------------------------------------ sawing
     Saw saw; float sawAgain, bladeTop = -99; public Saw Cutting => saw; Vector3 Sawing(Vector3 pos, Quaternion rot) { if (saw == null) return pos; Edge(out var a, out var b); return saw.Guide(pos, rot, a, b); }
     void EndSaw() { if (saw == null) return; if (saw.g.d) { passing = saw.g.d; clearAt = Time.time + .1f; } saw = null; sawAgain = Time.time + .25f; hitAgain = Time.time + .2f; }
-    void Dull(GoreDummy d) { if (d) d.Note("TOO DULL\nSHARPEN IT"); Shop.I.Say("That blade is dull! Hold the edge on the GRINDER until it says RAZOR SHARP."); }
+    void Dull(GoreDummy d) { if (d) d.Note(d.lastHit.StartsWith("BRUISED") ? "TOO DULL, BRUISED\nSHARPEN IT" : "TOO DULL\nSHARPEN IT"); Shop.I.Say("That blade is dull! Hold the edge on the GRINDER until it says RAZOR SHARP."); }
     /// <summary>The two ends of the cutting edge.</summary>
     void Edge(out Vector3 a, out Vector3 b) { var e = def.EdgeAt; if (def.kind is "blade" && bladeTop > bladeLow) { a = new Vector3(e.x, bladeLow + .012f, e.z); b = new Vector3(e.x, bladeTop - .03f, e.z); } else { a = e + Vector3.down * .11f; b = e + Vector3.up * .11f; } }
     // ------------------------------------------------------------ stabbing
@@ -120,7 +120,7 @@ public class Weapon : MonoBehaviour
     public bool NearEdge(Vector3 wheel, Vector3 axis, float radius, float half, out Vector3 at)
     {
         at = default; Vector3 best = default; float bd = 9; void Try(Vector3 p) { var d = p - wheel; float along = Mathf.Abs(Vector3.Dot(d, axis)); if (along > half) return; float r = (d - axis * Vector3.Dot(d, axis)).magnitude; if (r < bd) { bd = r; best = p; } }
-        if (def.edgeKind == "round") for (int k = 0; k < 32; k++) { float a = k * Mathf.PI / 16; Try(transform.TransformPoint(new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * def.radius)); } else { if (def.spikes) for (int k = -5; k <= 5; k++) Try(transform.TransformPoint(new Vector3(0, .3f + .026f * k, 0))); else { Edge(out var a, out var b); for (int k = 0; k <= 12; k++) Try(transform.TransformPoint(Vector3.Lerp(a, b, k / 12f))); } }
+        if (def.edgeKind == "round") for (int k = 0; k < 32; k++) { float a = k * Mathf.PI / 16; Try(transform.TransformPoint(new Vector3(Mathf.Cos(a), Mathf.Sin(a), 0) * def.radius)); } else { if (def.name == "Pickaxe") for (int s = -1; s <= 1; s += 2) for (int k = 0; k < 5; k++) { float x = .235f - .025f * k; Try(transform.TransformPoint(new Vector3(s * x, .335f - 1.05f * (x - .025f) * (x - .025f), 0))); } else if (def.spikes) for (int k = -5; k <= 5; k++) Try(transform.TransformPoint(new Vector3(0, .3f + .026f * k, 0))); else { Edge(out var a, out var b); for (int k = 0; k <= 12; k++) Try(transform.TransformPoint(Vector3.Lerp(a, b, k / 12f))); } }
         at = best; return bd < radius + (def.spikes ? .06f : 0);
     }
 }

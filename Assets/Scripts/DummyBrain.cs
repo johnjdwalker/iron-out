@@ -21,7 +21,7 @@ public partial class GoreDummy
     public void Pierce(int part, Vector3 at, Vector3 dir) { Wound(part, at, .024f, 1, false, 1); Blood.I.Spray(at, dir, 2); Bleeding(part, at, 9, 4); Ail(3); lastHit = "RIGHT THROUGH"; Changed?.Invoke(); }
 
     // ------------------------------------------------------------ fighting
-    float baseY, walk, swing = -1, cool = 1.5f, calm; int arm = 3; bool landed; public int Punches { get; private set; } public int Landed { get; private set; } public int Blocked { get; private set; } public Vector3 Home => home;
+    float baseY, walk, swing = -1, cool = 1.5f, calm; int arm = 3; bool landed; public int Punches { get; private set; } public int Landed { get; private set; } public int Blocked { get; private set; } [System.NonSerialized] public float Near = 9; [System.NonSerialized] public string Info = ""; public Vector3 Home => home;
     public void Calm(float s) { calm = s; swing = -1; }
     bool Arm(int a) => !parts[a].cut && !parts[a + 1].cut && !parts[a + 2].cut;
     /// <summary>Turns a joint toward an angle forward (minus) or back (plus).</summary>
@@ -29,7 +29,7 @@ public partial class GoreDummy
     void Think(float dt)
     {
         var me = PlayerBody.I; if (!me) return; var r = parts[Pelvis].rb; calm -= dt; cool -= dt; var to = me.head.position - home; to.y = 0; float d = to.magnitude; if (d < .01f) return; to /= d;
-        homeRot = Quaternion.RotateTowards(homeRot, Quaternion.LookRotation(to), 170 * dt * muscle); var off = r.position - home; off.y = 0; if (off.magnitude > .35f) home += off * dt * 4;   // knocked back: he starts again from there
+        float twist = swing < 0 ? 0 : (swing < .36f ? -14 : swing < .74f ? 38 : 0) * (arm == 3 ? -1 : 1); homeRot = Quaternion.RotateTowards(homeRot, Quaternion.LookRotation(to) * Quaternion.Euler(0, twist, 0), (swing < 0 ? 170 : 420) * dt * muscle);   // he throws his shoulder into it var off = r.position - home; off.y = 0; if (off.magnitude > .35f) home += off * dt * 4;   // knocked back: he starts again from there
         bool go = false; if (calm <= 0 && swing < 0) { float s = d > .56f ? 1 : d < .42f ? -1 : 0; var way = s == 0 ? Vector3.zero : Way(to * s); if (way != Vector3.zero) { go = true; home += way * (.85f * muscle * dt); } }
         walk += go ? dt * 7 : 0; home.y = baseY + (go ? Mathf.Abs(Mathf.Sin(walk)) * .02f : 0);
         if (calm <= 0 && swing < 0 && cool <= 0 && d < .66f && muscle > .45f) { arm = arm == 3 ? 6 : 3; if (!Arm(arm)) arm = 9 - arm; if (Arm(arm)) { swing = 0; landed = false; Punches++; } else cool = 1; }
@@ -40,7 +40,7 @@ public partial class GoreDummy
         }
         if (swing < 0) return; swing += dt; if (swing > .95f) { swing = -1; cool = Random.Range(.7f, 1.5f); return; } if (landed || swing < .42f || swing > .72f) return;
         var hand = parts[arm + 2].rb; var fist = hand.transform.TransformPoint(new Vector3(0, -.065f, .06f)); foreach (var h in PlayerBody.Hands) if (h && Stops(h, fist)) { landed = true; Blocked++; h.Buzz(.9f, .1f); Sfx.Play(h.held ? Snd.Clang : Snd.Tap, fist); hand.AddForce(-to * 5, ForceMode.Impulse); return; }
-        Vector3 lo = me.bones[0].position, hi = me.head.position, on = lo + Vector3.ClampMagnitude(Vector3.Project(fist - lo, hi - lo), (hi - lo).magnitude); if (Vector3.Dot(fist - lo, hi - lo) < 0) on = lo; if ((fist - on).magnitude > .27f) return;
+        Vector3 lo = me.bones[0].position, hi = me.head.position, on = lo + Vector3.ClampMagnitude(Vector3.Project(fist - lo, hi - lo), (hi - lo).magnitude); if (Vector3.Dot(fist - lo, hi - lo) < 0) on = lo; Near = Mathf.Min(Near, (fist - on).magnitude); Info = $"d {d:0.00} fist {Vector3.Dot(fist - home, to):0.00} ahead, {Vector3.Dot(fist - home, Vector3.Cross(Vector3.up, to)):0.00} side, {fist.y - lo.y:0.00} above your chest, head {hi.y - lo.y:0.00}, near {(fist - on).magnitude:0.00}"; if ((fist - on).magnitude > .27f) return;
         landed = true; Landed++; PlayerLife.I.Hurt(9 * Mathf.Lerp(.5f, 1, muscle), fist); Sfx.Play(Snd.Tap, fist, 1, .55f); me.GetComponent<Rigidbody>().AddForce((to + Vector3.up * .3f) * 1.3f, ForceMode.VelocityChange);
     }
     static bool Stops(Hand h, Vector3 fist)
