@@ -53,7 +53,7 @@ public partial class GoreDummy : MonoBehaviour
             if (bd < 9 && harm == Harm.Bullet) { Wound(part, best.point, size * 1.7f, 1, false, 1); Blood.I.Spray(best.point, dir, 1.4f); Bleeding(part, best.point, 6, 3); }
         }
         if (part == Head && !headGone) { var at = ToRest(Head, point); if ((at - new Vector3(0, 1.139f, .155f)).magnitude < .036f) { float side = parts[Head].rb.transform.InverseTransformDirection(dir).x; if (Mathf.Abs(side) < .12f) side = UnityEngine.Random.value < .5f ? 1 : -1; nose = Mathf.Clamp(nose + Mathf.Sign(side) * damage / 15, -1.15f, 1.15f); lastHit = "NOSE " + Mathf.RoundToInt(damage); Bleeding(Head, point, 16, 7); } }
-        float mult = part == Head ? 2.4f : part <= Chest ? 1 : .55f; Ail(damage * mult * .4f); p.hurt += damage * (harm == Harm.Sharp ? 1.5f : poke ? .5f : 1);
+        float mult = part == Head ? 2.4f : part <= Chest ? 1 : .55f; Ail(damage * mult * (harm == Harm.Fist ? .8f : .4f)); p.hurt += damage * (harm == Harm.Sharp ? 1.5f : poke ? .5f : 1);
         muscle = Mathf.Max(.25f, muscle - damage / 90 - impulse / 160);
         if (harm == Harm.Sharp && part == Head && damage > 34 && dir.y < -.75f) { Split(Vector3.zero); return true; }   // a hard chop straight down
         if (part == Head && !headGone)
