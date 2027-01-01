@@ -52,6 +52,7 @@ public static class GameBuilder
             }
             PrefabUtility.SaveAsPrefabAsset(root, Res + "Parts/" + def.name + ".prefab"); Object.DestroyImmediate(root);
         }
+        System.IO.Directory.CreateDirectory(Res + "Ammo"); foreach (var f in Load("Ammo").GetComponentsInChildren<MeshFilter>()) { var g = new GameObject(f.name); g.AddComponent<MeshFilter>().sharedMesh = f.sharedMesh; g.AddComponent<MeshRenderer>().sharedMaterials = f.GetComponent<MeshRenderer>().sharedMaterials.Select(m => Prop(m.name)).ToArray(); PrefabUtility.SaveAsPrefabAsset(g, Res + "Ammo/" + f.name + ".prefab"); Object.DestroyImmediate(g); }
         Debug.Log($"[Iron] {ItemDef.All.Length} builds made, {ItemDef.All.Sum(d => d.parts.Length)} parts");
     }
 

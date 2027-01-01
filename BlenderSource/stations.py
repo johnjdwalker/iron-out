@@ -126,9 +126,34 @@ def player():
         Q = mirror(P); S = Sculpt(P); S.add(ell(Q, (0, -.36, -.06), (.17, .17, .125)), dark, .05); S.add(ell(Q, (.11, -.25, -.06), (.10, .075, .085)), dark, .05); S.add(ell(Q, (0, -.56, -.05), (.145, .13, .115)), dark, .06); S.add(ell(Q, (.065, -.325, .035), (.072, .055, .035)), skin_, .03); S.add(ell(Q, (0, -.66, -.05), (.10, .05, .08)), dark, .05); S.d = S.d + .0025 * wave(P, 90, 1); return S.res()
     sculpt("Body", body, (-.28, -.80, -.26), (.28, -.10, .14), .010, "Fur", .35, ao=.03)
     export("Player")
+def ammo():
+    """What hangs on your belt. Rounds point along +z, like the guns do; magazines are the guns' own."""
+    def round_(h, c, r, l, axis="z", shell=False):
+        d = A(0, 0, 1) if axis == "z" else A(0, 1, 0); c = A(*c); p = lambda t: tuple(c + d * t)
+        if shell: h.rod(p(-l / 2), p(-l / 2 + l * .24), r * 1.04, GOLD, seg=20); h.rod(p(-l / 2 + l * .24), p(l / 2), r, RED, seg=20); h.rod(p(l / 2 - .001), p(l / 2 + .0015), r * .72, BLACK, seg=16)
+        else: h.rod(p(-l / 2), p(l * .12), r, GOLD, seg=16); h.rod(p(-l / 2 - .0006), p(-l / 2 + .0016), r * 1.12, GOLD, seg=16); h.rod(p(l * .12), p(l * .30), r * .92, COPPER, r2=r * .80, seg=16); h.rod(p(l * .30), p(l / 2), r * .80, COPPER, r2=r * .22, seg=16)
+    h = Hard(); round_(h, (0, 0, 0), .0095, .062, shell=True); B(h, "Shell")
+    h = Hard(); [round_(h, (x, 0, 0), .0095, .062, shell=True) for x in (-.0115, .0115)]; B(h, "ShellPair")
+    h = Hard(); round_(h, (0, 0, 0), .0062, .060); B(h, "Round")
+    h = Hard(); h.rod((0, 0, -.026), (0, 0, .018), .0185, STEEL, seg=26); h.rod((0, 0, .018), (0, 0, .026), .0140, RED, seg=24); h.lathe([(0, .026), (.014, .026), (.012, .038), (.007, .046), (0, .049)], RED, 24, "z"); ring(h, .0180, .0198, -.004, .005, GOLD, "z", 26, .001); ring(h, .0180, .0200, -.025, .004, DARK, "z", 26, .001); B(h, "Grenade")
+    h = Hard(); [round_(h, (.0125 * math.cos(k * math.pi / 3), .0125 * math.sin(k * math.pi / 3), .006), .0052, .034) for k in range(6)]; h.rod((0, 0, -.018), (0, 0, -.008), .0195, BLACK, seg=28); h.rod((0, 0, -.034), (0, 0, -.018), .0085, STEEL, seg=18); [h.box((.0085 * math.cos(a), .0085 * math.sin(a), -.026), (.003, .003, .013), DARK, .0006, (0, 0, math.degrees(a))) for a in [k * math.pi / 4 for k in range(8)]]; B(h, "Speedloader")
+    h = Hard(); [round_(h, (0, (k - 2) * .0118, .004), .0053, .048) for k in range(5)]; h.box((0, 0, -.021), (.0135, .066, .004), STEEL, .001); [h.box((s * .0068, 0, -.017), (.0012, .066, .010), STEEL, .0004) for s in (1, -1)]; B(h, "Clip")
+    # a charging handle for the guns that have no slide: it sticks out on the right
+    h = Hard(); h.box((-.001, 0, 0), (.007, .011, .034), DARK, .0015); h.rod((.001, 0, .004), (.020, 0, .002), .0042, STEEL, seg=14); h.lathe([(0, .0), (.0052, .001), (.0074, .006), (.0074, .012), (.0055, .017), (0, .018)], STEEL, 18, "x", (.017, 0, .002)); B(h, "ChargeHandle")
+    # the belt goes round your waist; origin in the middle of it
+    h = Hard(); a, b, n = .189, .147, 56; P = lambda t, o=0: ((a + o) * math.sin(t), (b + o) * math.cos(t))
+    for k in range(n):
+        t = 2 * math.pi * (k + .5) / n; x, z = P(t); x0, z0 = P(t - math.pi / n); x1, z1 = P(t + math.pi / n); l = math.hypot(x1 - x0, z1 - z0); deg = -math.degrees(math.atan2(z1 - z0, x1 - x0))
+        h.box((x, 0, z), (l * 1.10, .040, .007), LEATHER, .0015, (0, deg, 0)); [h.box((x * 1.021, y, z * 1.025), (l * .45, .0022, .0022), CLOTH, .0004, (0, deg, 0)) for y in (.0155, -.0155)]
+    h.box((0, 0, b + .007), (.052, .050, .007), GOLD, .0025); h.box((0, 0, b + .0095), (.034, .032, .007), DARK, .0015); h.box((.004, 0, b + .013), (.030, .005, .005), GOLD, .0012)
+    for s in (1, -1):
+        for t in (30, 56, 82):
+            t = math.radians(t) * s; x0, z0 = P(t - .05); x1, z1 = P(t + .05); deg = -math.degrees(math.atan2(z1 - z0, x1 - x0)); x, z = P(t, .018)
+            h.box((x, -.020, z), (.050, .062, .026), LEATHER, .005, (0, deg, 0)); x, z = P(t, .0325); h.box((x, -.004, z), (.018, .030, .003), DARK, .001, (0, deg, 0)); bolt(h, (x * 1.008, -.012, z * 1.01), "z", .0035, GOLD, .002)
+    B(h, "Belt"); export("Ammo")
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
-    for f in (room, tools, player):
+    for f in (room, tools, player, ammo):
         if want and f.__name__ not in want: continue
         reset(); f(); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, f.__name__ + ".blend"))
         # lay everything out in a grid for a look

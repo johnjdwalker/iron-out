@@ -25,12 +25,15 @@ public class Hand : MonoBehaviour
         if (PlayerLife.I && PlayerLife.I.Lost(this)) { grip = trigger = 0; buttonA = buttonB = false; } bool t = trigger > .55f; TriggerDown = t && !trig; trig = t; ADown = buttonA && !aWas; aWas = buttonA;
         float dt = Mathf.Max(Time.deltaTime, .001f); if ((transform.position - last).sqrMagnitude > .09f) { last = transform.position; System.Array.Clear(vs, 0, 5); } vs[vi++ % 5] = (transform.position - last) / dt; last = transform.position; var s = Vector3.zero; foreach (var v in vs) s += v; Velocity = s / 5; (transform.rotation * Quaternion.Inverse(lastR)).ToAngleAxis(out float a, out var ax); lastR = transform.rotation; if (a > 180) a -= 360; if (!float.IsInfinity(ax.x)) Spin = Vector3.Lerp(Spin, Vector3.ClampMagnitude(ax * a * Mathf.Deg2Rad / dt, 25), .4f);
         bool g = was ? grip > .35f : grip > .6f; if (g && !was && !held) Close(); if (!g && was) Open(); was = g;
-        if (own) PlayerLife.I.PullOwn(this); if (g && trig && !held && !dummy && !own) { callTime += Time.deltaTime; if (callTime > .25f) { callTime = -1; Weapon.Recall(this); } } else callTime = 0;
+        if (own) PlayerLife.I.PullOwn(this); if (g && trig && !held && !dummy && !own && !rack) { callTime += Time.deltaTime; if (callTime > .25f) { callTime = -1; Weapon.Recall(this); } } else callTime = 0;
     }
     [System.NonSerialized] public bool own; public void LetGo() { if (held) held.LetGo(); Free(); }
     public Vector3 Fingers => transform.TransformPoint(palm + new Vector3(0, -.005f, .085f)); [System.NonSerialized] public GoreDummy eyeOf; int eye;
+    /// <summary>The gun whose slide this hand is pulling.</summary>
+    [System.NonSerialized] public Reload rack;
     void Close()
     {
+        var gun = other.held ? other.held.GetComponent<Gun>() : null; if (gun && gun.re && gun.re.Take(this)) return; if (AmmoBelt.I && AmmoBelt.I.Give(this)) return;
         var victim = DummyStand.I ? DummyStand.I.dummy : null; if (victim && (eye = victim.EyeNear(Fingers, .075f)) >= 0) { eyeOf = victim; Buzz(.5f, .05f); Sfx.Play(Snd.Squish, Fingers, .5f, 1.4f); return; }
         int n = Physics.OverlapSphereNonAlloc(Palm, .11f, hits, LayerMask.GetMask("Grab", "Dummy"), QueryTriggerInteraction.Ignore); Grab best = null; float bd = 9; GoreDummy bodyHit = null; int part = -1; float pd = 9; Vector3 at = default;
         for (int k = 0; k < n; k++)
@@ -44,7 +47,7 @@ public class Hand : MonoBehaviour
     static bool Side(int p) => p <= 3 || p == 6;
     void Open() { if (held) held.Drop(this); Free(); }
     void LateUpdate() { if (eyeOf) { eyeOf.HoldEye(eye, Fingers, Rot); if (eyeOf.Nerve(eye)) Buzz(.25f, .02f); } }
-    void Free() { own = false; if (eyeOf) eyeOf.DropEye(eye, Velocity); eyeOf = null; if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
+    void Free() { own = false; rack = null; if (eyeOf) eyeOf.DropEye(eye, Velocity); eyeOf = null; if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
     /// <summary>A soft push toward a place that can never overshoot, however light the thing is.</summary>
     public static void Soft(Rigidbody rb, Vector3 w, Vector3 d, float most) { if (rb.isKinematic) return; float dt = Time.fixedDeltaTime; var t = rb.inertiaTensor; float m = 1 / (1 / rb.mass + (w - rb.worldCenterOfMass).sqrMagnitude / Mathf.Min(t.x, Mathf.Min(t.y, t.z))); rb.AddForceAtPosition(Vector3.ClampMagnitude(d * (.2f * m / (dt * dt)) - rb.GetPointVelocity(w) * (.3f * m / dt), most), w); }
     Vector3 effort;
@@ -60,7 +63,7 @@ public class Hand : MonoBehaviour
     /// <summary>A fast empty hand is a punch. It counts once, then the hand has to slow down or pull back.</summary>
     void Punch()
     {
-        if (held || dummy || eyeOf || own || Time.time < punchAgain || PlayerLife.I.Lost(this)) return; float v = Velocity.magnitude; if (v < 1.5f) return; int n = Physics.OverlapSphereNonAlloc(Palm + transform.forward * .05f, .075f, hits, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore); GoreDummy who = null; Collider on = null; float bd = 9; var me = Palm; Vector3 at = default;
+        if (held || dummy || eyeOf || own || rack || Time.time < punchAgain || PlayerLife.I.Lost(this)) return; float v = Velocity.magnitude; if (v < 1.5f) return; int n = Physics.OverlapSphereNonAlloc(Palm + transform.forward * .05f, .075f, hits, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore); GoreDummy who = null; Collider on = null; float bd = 9; var me = Palm; Vector3 at = default;
         for (int k = 0; k < n; k++) { var b = hits[k].GetComponentInParent<GoreDummy>(); if (!b) continue; var p = hits[k].ClosestPoint(me); float d = (p - me).magnitude; if (d < bd) { bd = d; who = b; on = hits[k]; at = p; } }
         if (!who || Vector3.Dot(Velocity, on.bounds.center - me) < 0) return; var dir = Velocity / v; if (bd < .01f && on.Raycast(new Ray(me - dir * .4f, dir), out var h, .6f)) at = h.point; punchAgain = Time.time + .22f; Punched = Mathf.Clamp(v * 2.4f, 3.5f, 12) * (PlayerBody.I && PlayerBody.I.suit ? 1.6f : 1);
         if (PlayerBody.I.suit && PlayerBody.I.suit.def.power == "pulse" && grip < .5f)   // the cat suit's claws: three cuts side by side
