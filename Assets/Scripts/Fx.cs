@@ -21,10 +21,10 @@ public class Fx : MonoBehaviour
     public void Sparks(Vector3 p, Vector3 dir, int n, Color c, float speed = 3) { for (int k = 0; k < n; k++) sparks.Emit(new ParticleSystem.EmitParams { position = p, velocity = (dir + Random.insideUnitSphere * .8f) * speed * Random.Range(.3f, 1.2f), startColor = c, startSize = Random.Range(.002f, .006f), startLifetime = Random.Range(.15f, .7f) }, 1); }
     public void Puff(Vector3 p, Vector3 v, Color c, float size, float life = .5f) => puffs.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startColor = c, startSize = size, startLifetime = life }, 1);
     public void Flash(Vector3 p, Color c, float power) { flash.transform.position = p; flash.color = c; flash.intensity = power; flash.enabled = true; flashLeft = .06f; }
-    public void Line(Vector3 a, Vector3 b, Color c, float width, float life, bool jagged)
+    public LineRenderer Line(Vector3 a, Vector3 b, Color c, float width, float life, bool jagged)
     {
         var l = new GameObject("Bolt").AddComponent<LineRenderer>(); l.transform.SetParent(transform); l.sharedMaterial = glow; l.startColor = l.endColor = c; l.widthMultiplier = width; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; int n = jagged ? 14 : 2; l.positionCount = n; float d = (b - a).magnitude;
-        for (int k = 0; k < n; k++) l.SetPosition(k, Vector3.Lerp(a, b, k / (n - 1f)) + (jagged && k > 0 && k < n - 1 ? Random.insideUnitSphere * d * .055f : Vector3.zero)); bolts.Add((l, life, width));
+        for (int k = 0; k < n; k++) l.SetPosition(k, Vector3.Lerp(a, b, k / (n - 1f)) + (jagged && k > 0 && k < n - 1 ? Random.insideUnitSphere * d * .055f : Vector3.zero)); bolts.Add((l, life, width)); return l;
     }
     public void Lightning(Vector3 a, Vector3 b) { var c = new Color(.45f, .8f, 1, 1); for (int k = 0; k < 3; k++) Line(a, b, c, k == 0 ? .022f : .008f, .16f + .06f * k, true); Flash(a, c, 14); Sparks(b, Vector3.up, 24, c, 4); Sfx.Play(Snd.Thunder, a); }
     public void Hole(Vector3 p, Vector3 n, Transform on)

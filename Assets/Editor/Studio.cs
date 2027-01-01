@@ -10,7 +10,7 @@ public static class Studio
 {
     public static void Setup()
     {
-        var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]); var l = tm.FindProperty("layers"); string[] n = { "Player", "Dummy", "Grab", "Hands", "Debris" }; for (int i = 0; i < n.Length; i++) l.GetArrayElementAtIndex(8 + i).stringValue = n[i]; tm.ApplyModifiedPropertiesWithoutUndo();
+        var tm = new SerializedObject(AssetDatabase.LoadAllAssetsAtPath("ProjectSettings/TagManager.asset")[0]); var l = tm.FindProperty("layers"); string[] n = { "Player", "Dummy", "Grab", "Hands", "Debris", "Mirror" }; for (int i = 0; i < n.Length; i++) l.GetArrayElementAtIndex(8 + i).stringValue = n[i]; tm.ApplyModifiedPropertiesWithoutUndo();
         Physics.IgnoreLayerCollision(8, 9); Physics.IgnoreLayerCollision(8, 10); Physics.IgnoreLayerCollision(8, 11); Physics.IgnoreLayerCollision(8, 12); Physics.IgnoreLayerCollision(12, 9); Physics.IgnoreLayerCollision(12, 11); AssetDatabase.SaveAssets();
     }
     public static Camera Stage(bool room = true)
@@ -22,6 +22,8 @@ public static class Studio
         var s = new GameObject("sun").AddComponent<Light>(); s.type = LightType.Directional; s.intensity = 2.1f; var back = new GameObject("back").AddComponent<Light>(); back.type = LightType.Point; back.range = 6; back.intensity = 5; back.color = new Color(.6f, .8f, 1); back.transform.position = new Vector3(-1.3f, 2f, -1.1f); s.color = new Color(1, .96f, .9f); s.shadows = LightShadows.Soft; s.transform.rotation = Quaternion.Euler(48, 205, 0);
         var m = DummyBuilder.Mat("Concrete", "Iron/Prop", ("_BaseColor", new Color(.33f, .34f, .35f)), ("_Smooth", .35f), ("_Grain", .35f), ("_BumpScale", 9), ("_World", 1)); void Box(Vector3 p, Vector3 z) { var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.transform.position = p; g.transform.localScale = z; g.GetComponent<Renderer>().sharedMaterial = m; } Box(new Vector3(0, -.05f, 0), new Vector3(8, .1f, 8)); Box(new Vector3(0, 1.5f, -1.6f), new Vector3(8, 3, .1f)); return cam;
     }
+    /// <summary>Takes the mirror's own picture, which only happens by itself when a headset is drawing.</summary>
+    public static void Mirror(Mirror m) { var rq = new RenderPipeline.StandardRequest { destination = m.Picture }; if (RenderPipeline.SupportsRenderRequest(m.cam, rq)) RenderPipeline.SubmitRenderRequest(m.cam, rq); else m.cam.Render(); }
     public static void Shoot(Camera cam, string name, Vector3 from, Vector3 at, float fov = 40, int w = 1100, int h = 1100)
     {
         cam.transform.position = from; cam.transform.LookAt(at); cam.fieldOfView = fov; var rt = new RenderTexture(w, h, 24, RenderTextureFormat.ARGB32, RenderTextureReadWrite.sRGB) { antiAliasing = 4 }; cam.targetTexture = rt; var rq = new RenderPipeline.StandardRequest { destination = rt };

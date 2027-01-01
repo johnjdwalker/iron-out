@@ -7,7 +7,8 @@ public class Shop : MonoBehaviour
 {
     public static Shop I; public Transform rig, readySpot; public Transform[] shelves; public Sign board, title, mainColor, secondColor; public Renderer mainSwatch, secondSwatch; public int index; public SuitStand suitStand; public Transform tableSpot;
     public readonly List<BuildPart> parts = new List<BuildPart>(); readonly Dictionary<BuildPart, Renderer> ghosts = new Dictionary<BuildPart, Renderer>(); readonly List<GameObject> extra = new List<GameObject>(); readonly Dictionary<(BuildPart, int), GameObject> dots = new Dictionary<(BuildPart, int), GameObject>(); readonly Dictionary<BuildPart, GameObject> plugs = new Dictionary<BuildPart, GameObject>();
-    public bool[] wired; public ItemDef Def => ItemDef.All[index]; public Weapon last; public int c1 = 0, c2 = 1; Material holo, glowM, wireM, beadM; string note = ""; float noteLeft; public bool Done { get; private set; } public float Pulse => .6f + .4f * Mathf.Sin(Time.time * 5);
+    public bool[] wired; public ItemDef Def => ItemDef.All[index]; public Weapon last; public int c1 = 0, c2 = 1; Material holo, glowM, wireM, beadM; string note = ""; float noteLeft; public bool Done { get; private set; } /// <summary>Everything was despawned: nothing on the shelves and no names.</summary>
+    public bool Empty { get; private set; } public float Pulse => .6f + .4f * Mathf.Sin(Time.time * 5);
 
     void Awake() => I = this;
     void Start() { holo = Resources.Load<Material>("Hologram"); glowM = Resources.Load<Material>("Glow"); wireM = Resources.Load<Material>("Wire"); beadM = Resources.Load<Material>("Bead"); Load(index); Swatches(); }
@@ -16,10 +17,24 @@ public class Shop : MonoBehaviour
     public void NextKind() { foreach (var n in ItemDef.Kinds) { int k = ItemDef.Find(n); if (k > index) { Load(k); return; } } Load(0); }
     public void Turn() { rig.Rotate(0, 45, 0); Sfx.Play(Snd.Click, rig.position); }
 
+    /// <summary>Takes away the parts, their names and the hologram.</summary>
+    void Clear()
+    {
+        foreach (var l in labels) if (l) Destroy(l.gameObject); labels.Clear(); foreach (var p in parts) if (p) { p.grab.LetGo(); Destroy(p.gameObject); } foreach (var g in extra) if (g) Destroy(g); foreach (var g in ghosts.Values) if (g) Destroy(g.gameObject); foreach (var g in dots.Values) if (g) Destroy(g); foreach (var g in plugs.Values) if (g) Destroy(g);
+        parts.Clear(); extra.Clear(); ghosts.Clear(); dots.Clear(); plugs.Clear();
+    }
+    readonly List<Sign> labels = new List<Sign>(); public IEnumerable<Sign> Labels => labels.Where(l => l);
+    /// <summary>The DESPAWN button: clears the build, all the names, and every finished thing you are not holding or wearing.</summary>
+    public void Despawn() { Tidy(); Clear(); Done = false; Empty = true; last = null; wired = new bool[0]; if (title) title.Text = ""; Sfx.Play(Snd.Hiss, rig.position); Fx.I.Flash(rig.position + Vector3.up * .4f, new Color(.4f, .8f, 1), 8); }
+    /// <summary>Removes the finished things you left lying around. What you hold or wear stays.</summary>
+    public void Tidy()
+    {
+        bool mine = false; foreach (var w in Weapon.All.ToArray()) { if (!w || w.def.Suit || w.grab && w.grab.Held) continue; mine |= w == last; Fx.I.Puff(w.transform.position, Vector3.up * .3f, new Color(.3f, .6f, .9f), .25f, .5f); Destroy(w.gameObject); }
+        if (mine && Done) { Clear(); last = null; Done = false; Empty = true; }
+    }
     public void Load(int k)
     {
-        foreach (var p in parts) if (p) { if (p.label) Destroy(p.label.gameObject); p.grab.LetGo(); Destroy(p.gameObject); } foreach (var g in extra) if (g) Destroy(g); foreach (var g in ghosts.Values) if (g) Destroy(g.gameObject); foreach (var g in dots.Values) if (g) Destroy(g); foreach (var g in plugs.Values) if (g) Destroy(g);
-        parts.Clear(); extra.Clear(); ghosts.Clear(); dots.Clear(); plugs.Clear(); index = k; Done = false; var def = Def; wired = new bool[def.wires.Length / 2]; var root = Instantiate(Resources.Load<GameObject>("Parts/" + def.name)); var b = new Bounds(); bool first = true;
+        Clear(); Empty = false; index = k; Done = false; var def = Def; wired = new bool[def.wires.Length / 2]; var root = Instantiate(Resources.Load<GameObject>("Parts/" + def.name)); var b = new Bounds(); bool first = true;
         foreach (var d in def.parts) { var t = root.transform.Find(d.name); var q = t.gameObject.AddComponent<BuildPart>(); q.Begin(d); parts.Add(q); if (d.attach) continue; if (first) { b = q.body.bounds; first = false; } else b.Encapsulate(q.body.bounds); }
         rig.localRotation = Quaternion.Euler(0, def.Gun ? 90 : 180, 0); rig.localPosition = new Vector3(0, def.Suit ? .09f : .88f - b.center.y, 0);
         foreach (var p in parts)
@@ -31,15 +46,16 @@ public class Shop : MonoBehaviour
     /// <summary>Lays the parts out on the shelves, each lying flat, with its name under it.</summary>
     void Shelve()
     {
-        float[] level = { .80f, 1.28f, .32f }; int row = 0; float x = -1; const float end = 1f;
+        float[] level = { .80f, 1.28f, .32f }; int row = 0; float x = -1; const float end = 1f; float least = .34f; while (least > .14f && Rows(least) > shelves.Length * 3) least -= .02f;   // many small parts move closer together, so none ever share a place
         foreach (var p in parts.OrderBy(p => p.def.attach))
         {
             var mb = p.model.GetComponent<MeshFilter>().sharedMesh.bounds; var s = mb.size; int lo = s.x >= s.y && s.x >= s.z ? 0 : s.y >= s.z ? 1 : 2, sm = -1; for (int k = 0; k < 3; k++) if (k != lo && (sm < 0 || s[k] < s[sm])) sm = k; int mi = 3 - lo - sm; Vector3 ax(int k) => k == 0 ? Vector3.right : k == 1 ? Vector3.up : Vector3.forward;
-            float w = Mathf.Max(s[lo], .26f) + .08f; if (x + w > end) { row++; x = -1; } var shelf = shelves[Mathf.Min(row / 3, shelves.Length - 1)]; var q = Quaternion.Inverse(Quaternion.LookRotation(ax(mi), ax(sm))); var mid = p.model.localPosition + mb.center; float h = s[sm] * (sm == 1 ? .8f : 1.16f) / 2;
+            float w = Mathf.Max(s[lo] + .05f, least); if (x + w > end) { row++; x = -1; } var shelf = shelves[Mathf.Min(row / 3, shelves.Length - 1)]; var q = Quaternion.Inverse(Quaternion.LookRotation(ax(mi), ax(sm))); var mid = p.model.localPosition + mb.center; float h = s[sm] * (sm == 1 ? .8f : 1.16f) / 2;
             p.shelfRot = shelf.rotation * q; p.shelfAt = shelf.TransformPoint(new Vector3(x + w / 2, level[row % 3] + h + .004f, .21f)) - p.shelfRot * mid; p.transform.SetPositionAndRotation(p.shelfAt, p.shelfRot); p.grab.rb.position = p.shelfAt; p.grab.rb.rotation = p.shelfRot;
-            p.label = Sign.Make(shelf, new Vector3(x + w / 2, level[row % 3] - .025f, .436f), Quaternion.Euler(0, 180, 0), Mathf.Min(.046f, (w - .02f) / p.def.label.Length * 1.5f), Color.white, p.def.label); x += w;
+            labels.Add(p.label = Sign.Make(shelf, new Vector3(x + w / 2, level[row % 3] - .025f, .436f), Quaternion.Euler(0, 180, 0), Mathf.Min(.046f, (w - .02f) / p.def.label.Length * 1.5f), Color.white, p.def.label)); x += w;
         }
     }
+    int Rows(float least) { int r = 1; float x = -1; foreach (var p in parts.OrderBy(p => p.def.attach)) { var s = p.model.GetComponent<MeshFilter>().sharedMesh.bounds.size; float w = Mathf.Max(Mathf.Max(s.x, Mathf.Max(s.y, s.z)) + .05f, least); if (x + w > 1) { r++; x = -1; } x += w; } return r; }
     public void Swatches()
     {
         if (!mainColor) return; var (n, a) = ItemDef.Colors[c1]; var (m, b) = ItemDef.Colors[c2]; mainColor.Text = "MAIN: " + n; secondColor.Text = "SECOND: " + m; var k = new MaterialPropertyBlock(); k.SetColor("_BaseColor", a); mainSwatch.SetPropertyBlock(k); k.SetColor("_BaseColor", b); secondSwatch.SetPropertyBlock(k);
@@ -50,11 +66,11 @@ public class Shop : MonoBehaviour
 
     BuildPart P(string n) => parts.Find(p => p.def.name == n);
     public bool AllPlaced => parts.All(p => p.placed || p.def.attach); public bool AllWelded => parts.All(p => p.def.attach || p.Welded); public bool AllWired => wired.All(w => w);
-    public bool Ready => !Done && AllPlaced && AllWelded && AllWired;
+    public bool Ready => !Done && !Empty && AllPlaced && AllWelded && AllWired;
 
     void Update()
     {
-        if (Done) { Words(); return; } BuildPart want = Wanted();
+        if (Done || Empty) { Words(); return; } BuildPart want = Wanted();
         foreach (var p in parts)
         {
             if (p.placed || p.def.attach) continue; var at = rig.TransformPoint(p.def.Center); float d = (p.transform.position - at).magnitude; var g = ghosts[p]; g.enabled = true; var b = new MaterialPropertyBlock(); b.SetColor("_Color", p.grab.Held && d < .3f ? new Color(.4f, 2.4f, .9f) : p == want ? new Color(.5f, 1.5f, 3.4f) * Pulse : new Color(.10f, .45f, 1.1f)); g.SetPropertyBlock(b); if (p.label) p.label.Color = p == want ? Color.Lerp(Color.white, new Color(.2f, 1, 1), Pulse) : Color.white;
@@ -97,10 +113,10 @@ public class Shop : MonoBehaviour
     /// <summary>Power up: the parts become one real thing you can pick up.</summary>
     public void PowerUp()
     {
-        if (Done) { Say("That one is finished. Press NEXT BUILD to start another."); return; } if (!Ready) { Sfx.Play(Snd.Empty, rig.position); Say("Not ready yet. " + Step()); return; }
+        if (Empty) { Say("Nothing to power up. Press NEXT BUILD to pick something to build."); return; } if (Done) { Say("That one is finished. Press NEXT BUILD to start another."); return; } if (!Ready) { Sfx.Play(Snd.Empty, rig.position); Say("Not ready yet. " + Step()); return; }
         Done = true; foreach (var g in dots.Values) if (g) Destroy(g); foreach (var g in plugs.Values) if (g) Destroy(g); foreach (var g in ghosts.Values) g.enabled = false; var def = Def; var root = new GameObject(def.title); root.transform.SetPositionAndRotation(rig.position, rig.rotation); last = root.AddComponent<Weapon>(); var mine = parts.Where(p => p.placed).ToList(); foreach (var p in mine) p.grab.rb.interpolation = RigidbodyInterpolation.None; Physics.SyncTransforms();
         foreach (var g in extra) if (g) g.transform.SetParent(root.transform, true); foreach (var p in mine) { p.transform.SetParent(root.transform, true); Destroy(p.grab); Destroy(p.grab.rb); foreach (var c in p.GetComponentsInChildren<Collider>()) c.isTrigger = false; }
-        StartCoroutine(Settle(root.transform)); extra.Clear(); last.Begin(def, mine, parts.Where(p => p.def.attach).ToList()); parts.RemoveAll(p => p.placed); if (def.Suit) { suitStand.Put(last); last = null; }
+        StartCoroutine(Settle(root.transform)); extra.Clear(); last.Begin(def, mine, parts.Where(p => p.def.attach).ToList()); foreach (var p in mine) if (p.label) { labels.Remove(p.label); Destroy(p.label.gameObject); } parts.RemoveAll(p => p.placed); if (def.Suit) { suitStand.Put(last); last = null; }
         Sfx.Play(Snd.Power, rig.position); Fx.I.Flash(rig.position + Vector3.up * .3f, new Color(.4f, .8f, 1), 12); Fx.I.Sparks(rig.position, Vector3.up, 60, new Color(.5f, .9f, 1), 4);
     }
     /// <summary>The parts' own bodies go away at the end of the frame; after that the joined shape has to be put in place once more.</summary>
@@ -108,7 +124,7 @@ public class Shop : MonoBehaviour
     /// <summary>Skips the work, for when you only want to play with it.</summary>
     public void AutoBuild()
     {
-        if (Done) { Load(index); return; } foreach (var p in parts) { if (p.def.attach) continue; if (!p.shaped) p.Strike(1); p.heat = 0; if (!p.placed) TryPlace(p); for (int k = 0; k < p.welds.Length; k++) { p.welds[k] = Mathf.Min(p.welds[k], .999f); while (p.welds[k] < 1) Weld(rig.TransformPoint(p.def.Weld(k)), .2f); } p.Paint(A, B); }
+        if (Done) { Load(index); return; } if (Empty) Load(index); foreach (var p in parts) { if (p.def.attach) continue; if (!p.shaped) p.Strike(1); p.heat = 0; if (!p.placed) TryPlace(p); for (int k = 0; k < p.welds.Length; k++) { p.welds[k] = Mathf.Min(p.welds[k], .999f); while (p.welds[k] < 1) Weld(rig.TransformPoint(p.def.Weld(k)), .2f); } p.Paint(A, B); }
         for (int k = 0; k < wired.Length; k++) if (!wired[k]) Connect(P(Def.wires[k * 2]), P(Def.wires[k * 2 + 1])); PowerUp();
     }
 
@@ -122,8 +138,8 @@ public class Shop : MonoBehaviour
     void Words()
     {
         foreach (var p in parts) { bool need = false; if (!Done && AllPlaced && p.placed && p.def.gadget) for (int k = 0; k < wired.Length; k++) if (!wired[k] && (Def.wires[k * 2] == p.def.name || Def.wires[k * 2 + 1] == p.def.name)) need = true; if (need && !plugs.ContainsKey(p)) plugs[p] = Dot(p.def.Terminal, .020f, new Color(.2f, 2.6f, 3)); else if (!need && plugs.TryGetValue(p, out var g)) { Destroy(g); plugs.Remove(p); } }
-        if (!board) return; noteLeft -= Time.deltaTime; var d = Def; string s;
-        if (Done) s = d.Suit ? "Your suit is on the stand. Press WEAR. Hold GRIP and press A for the right hand beam, or X for the left. Hold BOTH grips and press A for the chest beam!" : d.Gun ? "Pick it up by the grip! A reloads, B is the flashlight. Snap on attachments from the shelf." : d.edge && last && last.sharp < .95f ? "It's dull! Hold the edge on the GRINDER until it's sharp, then try it on the dummy." : d.Thrown ? "Try it on the dummy! Throw it, then squeeze an empty hand to call it back." + (d.power == "lightning" ? " Trigger shoots lightning." : "") : "Done! Try it on the dummy.";
+        if (Empty) { noteLeft -= Time.deltaTime; if (board) board.Text = "ALL CLEAR\n\n" + Wrap(noteLeft > 0 ? note : "Press NEXT BUILD or LAST BUILD to pick something to build.", 30); return; } if (!board) return; noteLeft -= Time.deltaTime; var d = Def; string s;
+        if (Done) s = d.Suit && d.power == "pulse" ? "Your suit is on the stand. Press WEAR. Your open hands are claws! It soaks up hits: hold GRIP and press A or X to let it all out in one big pulse." : d.Suit && d.power == "mend" ? "Your suit is on the stand. Press WEAR. It protects you, heals you, and grows back an arm you lose. Turn on HURT MYSELF in the menu (Y) to try it." : d.Suit ? "Your suit is on the stand. Press WEAR. Hold GRIP and press A: the beam comes out of your PALM, so hold your hand up like STOP. X is the left hand. Hold BOTH grips and press A for the chest beam!" : d.Gun ? "Pick it up by the grip! A reloads, B is the flashlight. Snap on attachments from the shelf." : (d.edge || d.spikes) && last && last.sharp < .95f ? "It's dull! Hold the edge on the GRINDER until it's sharp, then try it on the dummy." : d.kind == "shield" ? "Throw it! It flies back to your hand by itself. Squeeze GRIP to keep it, or it lets go after 2 seconds." : d.Thrown ? "Try it on the dummy! Throw it, then squeeze an empty hand to call it back." + (d.power == "lightning" ? " Trigger shoots lightning." : "") : "Done! Try it on the dummy.";
         else s = Step(); int total = parts.Count(p => !p.def.attach), have = parts.Count(p => p.placed); board.Text = $"{d.title}   {(Done ? "FINISHED" : $"{have} / {total} PARTS")}\n\n" + Wrap(noteLeft > 0 ? note : s, 30);
     }
 }
