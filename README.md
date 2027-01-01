@@ -25,7 +25,7 @@ If that doesn't work, use a computer: plug the headset in with a USB-C data cabl
 
 ## Playing
 
-You are a gorilla with no legs. Push off the floor and walls with your hands to move.
+You are a gorilla with no legs. Push off the floor and walls with your hands to move. It works standing or sitting: reach down and the gorilla's long arms do the rest.
 
 | Do this | With |
 | --- | --- |

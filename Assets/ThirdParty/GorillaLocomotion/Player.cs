@@ -1,4 +1,4 @@
-// From https://github.com/Another-Axiom/GorillaLocomotion (MIT, see LICENSE here). Changed for Iron Out: Rigidbody.velocity is called linearVelocity in Unity 6.
+// From https://github.com/Another-Axiom/GorillaLocomotion (MIT, see LICENSE here). Changed for Iron Out: Rigidbody.velocity is called linearVelocity in Unity 6, and InitializeValues also clears the average speed.
 namespace GorillaLocomotion
 {
     using UnityEngine;
@@ -73,6 +73,7 @@ namespace GorillaLocomotion
             lastRightHandPosition = rightHandFollower.transform.position;
             lastHeadPosition = headCollider.transform.position;
             velocityIndex = 0;
+            denormalizedVelocityAverage = Vector3.zero;
             lastPosition = transform.position;
         }
 

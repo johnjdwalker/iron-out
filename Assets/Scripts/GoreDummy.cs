@@ -295,7 +295,7 @@ public class GoreDummy : MonoBehaviour
         {
             var p = parts[i]; if (!p.joint) continue; var d = p.joint.slerpDrive; d.positionSpring = springs[i] * (Dead ? .0f : muscle * muscle); d.positionDamper = Dead ? 1.2f : springs[i] * .07f; p.joint.slerpDrive = d;
             bool a = false, b = false; for (int q = 0; q < parts.Length; q++) if (parts[q].held > 0) { if (Under(q, i)) a = true; else b = true; } // ripped by pulling both sides, or against his own weight
-            if (a && (b || !Dead) && !((i == 3 || i == 6) && parts[3].held > 0 && parts[6].held > 0)) { p.strain += (p.joint.currentForce.magnitude > (i == Chest ? 700 : 430) ? 1 : -2) * dt; p.strain = Mathf.Max(0, p.strain); if (p.strain > .22f) Sever(i, Vector3.zero); } else p.strain = 0;
+            if (a && (b || !Dead) && !((i == 3 || i == 6) && parts[3].held > 0 && parts[6].held > 0)) { p.strain += (p.joint.currentForce.magnitude > (i == Chest ? 1500 : 1100) ? 1 : -2) * dt; p.strain = Mathf.Max(0, p.strain); if (p.strain > .45f) Sever(i, Vector3.zero); } else p.strain = 0;
         }
         for (int i = bleeds.Count - 1; i >= 0; i--)
         {

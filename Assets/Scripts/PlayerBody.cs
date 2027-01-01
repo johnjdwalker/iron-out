@@ -11,7 +11,7 @@ public class PlayerBody : MonoBehaviour
     void Update()
     {
         float s = right.stick.x; if (Mathf.Abs(s) > .7f && !turned) { turned = true; mover.Turn(Mathf.Sign(s) * 45); } if (Mathf.Abs(s) < .3f) turned = false;
-        if (transform.position.y < -6) { GetComponent<Rigidbody>().linearVelocity = Vector3.zero; transform.position = start; mover.InitializeValues(); }
+        if (transform.position.y < -6) { GetComponent<Rigidbody>().linearVelocity = Vector3.zero; GetComponent<Rig>().Place(); }
         Beams();
     }
     public void LateUpdate() => Pose(Time.deltaTime);
@@ -59,7 +59,7 @@ public class PlayerBody : MonoBehaviour
         beamWait -= Time.deltaTime; if (!suit) { if (big != null) foreach (var b in big) b.enabled = false; if (beamLight) beamLight.enabled = false; return; }
         if (right.ADown && Free(right)) { if (Free(left)) { if (beamWait <= 0) { beam = 1.3f; beamWait = 2.2f; Sfx.Play(Snd.Power, head.position, .8f, 1.5f); Sfx.Play(Snd.Blast, head.position, 1, .6f); } } else Blast(right, 1); } if (left.ADown && Free(left)) Blast(left, 0);
         if (big == null) { big = new LineRenderer[2]; for (int k = 0; k < 2; k++) { var l = big[k] = new GameObject("Chest beam").AddComponent<LineRenderer>(); l.transform.SetParent(transform, false); l.sharedMaterial = Resources.Load<Material>("Glow"); l.positionCount = 2; l.numCapVertices = 6; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; l.startColor = l.endColor = k == 0 ? new Color(.25f, .9f, 1.9f) : new Color(1.6f, 2.2f, 2.6f); } beamLight = new GameObject("Beam light").AddComponent<Light>(); beamLight.transform.SetParent(transform, false); beamLight.type = LightType.Point; beamLight.range = 6; beamLight.color = new Color(.5f, .8f, 1); beamLight.intensity = 3.5f; }
-        bool on = beam > 0; foreach (var b in big) b.enabled = on; beamLight.enabled = on; if (!on) return; beam -= Time.deltaTime; var core = suit.parts.Find(p => p && p.def.name == "Core"); var from = core ? core.transform.position + bones[1].forward * .03f : bones[1].position; var dir = head.forward; var to = from + dir * 22;
+        bool on = beam > 0; foreach (var b in big) b.enabled = on; beamLight.enabled = on; if (!on) return; beam -= Time.deltaTime; var core = suit.parts.Find(p => p && p.def.name == "Core"); var from = core ? core.transform.position + bones[1].forward * .03f : bones[1].position; var look = head.position + head.forward * (Physics.Raycast(head.position + head.forward * .25f, head.forward, out var seen, 22, Gun.Mask, QueryTriggerInteraction.Ignore) ? Mathf.Max(seen.distance + .25f, .8f) : 22); var dir = (look - from).normalized; var to = from + dir * 22;   // it lands on what you look at
         bool hit = Physics.SphereCast(from, .05f, dir, out var h, 22, Gun.Mask, QueryTriggerInteraction.Ignore); if (hit) to = from + dir * (h.distance + .05f); float w = Mathf.Clamp01(beam * 6) * Mathf.Clamp01((1.3f - beam) * 9) * (1 + .12f * Mathf.Sin(Time.time * 70)); for (int k = 0; k < 2; k++) { big[k].SetPosition(0, from); big[k].SetPosition(1, to); big[k].widthMultiplier = (k == 0 ? .17f : .075f) * w; } beamLight.transform.position = to - dir * .2f; left.Buzz(.8f, .03f); right.Buzz(.8f, .03f); GetComponent<Rigidbody>().AddForce(-dir * 2.2f, ForceMode.Acceleration);
         if (hit && (beamTick -= Time.deltaTime) <= 0) { beamTick = .09f; Weapon.Harmful(h.collider, h.point, h.normal, dir, 13, 15, Harm.Blast, .06f, true); Fx.I.Sparks(h.point, h.normal, 14, new Color(.5f, 1.3f, 2), 5); }
     }

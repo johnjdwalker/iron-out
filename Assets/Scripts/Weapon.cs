@@ -5,27 +5,27 @@ using UnityEngine;
 public class Weapon : MonoBehaviour
 {
     public static readonly List<Weapon> All = new List<Weapon>();
-    public ItemDef def; public Grab grab; public Rigidbody rb; public List<BuildPart> parts; public List<BuildPart> attachments; public float sharp = 1; public Gun gun; float flying, hitAgain, zap; Hand calling; Vector3 speed, lastTip; public bool taken; static Hand lastHand;
+    public ItemDef def; public Grab grab; public Rigidbody rb; public List<BuildPart> parts; public List<BuildPart> attachments; public float sharp = 1; public Gun gun; float flying, hitAgain, zap; Hand calling; Vector3 speed, lastTip; public bool taken; float letGo;
     void OnEnable() => All.Add(this); void OnDisable() => All.Remove(this);
     public void Begin(ItemDef d, List<BuildPart> ps, List<BuildPart> att)
     {
         def = d; parts = ps; attachments = att; rb = gameObject.AddComponent<Rigidbody>(); rb.mass = d.mass; rb.isKinematic = true; rb.maxAngularVelocity = 45; sharp = d.edge || d.spikes ? .15f : 1; if (d.Suit) return;
         grab = gameObject.AddComponent<Grab>(); grab.rb = rb; grab.handle = true; grab.grip = d.Grip; grab.longHandle = d.kind is "hammer" or "axe" or "club" or "spear" || d.name == "TitanSword" || d.name == "Katana";
         // blades and hammers lean forward out of the fist with the edge (or the face) leading; the shield faces away
-        grab.gripRot = d.Gun ? Quaternion.identity : d.kind == "shield" ? Quaternion.Euler(-30, 0, 0) : Lean(); grab.onGrab = () => { taken = true; flying = 0; lastHand = grab.main; }; grab.onRelease = Thrown;
+        grab.gripRot = d.Gun ? Quaternion.identity : d.kind == "shield" ? Quaternion.Euler(-30, 0, 0) : Lean(); grab.onGrab = () => { taken = true; flying = 0; }; grab.onRelease = Thrown;
         if (d.Gun) { var s = new GameObject("Support").transform; s.SetParent(transform, false); s.localPosition = PartDef.V(d.support, 0); grab.support = s; gun = gameObject.AddComponent<Gun>(); gun.Begin(this); if (d.fire == "web") gameObject.AddComponent<Web>().w = this; } if (d.kind == "bow") { grab.gripRot = Quaternion.identity; gameObject.AddComponent<Bow>().w = this; } if (d.kind == "bomb") { grab.gripRot = Quaternion.identity; gameObject.AddComponent<OrbBomb>().w = this; }
     }
     static Quaternion Lean() { Vector3 y = new Vector3(0, .5f, .866f), x = new Vector3(0, -.866f, .5f); return Quaternion.LookRotation(Vector3.Cross(x, y), y); }
     Vector3 Business => transform.TransformPoint(def.edge && def.edgeAt != null && def.edgeAt.Length > 2 ? def.EdgeAt : def.kind == "hammer" ? new Vector3(0, .215f, 0) : new Vector3(0, .35f, 0));
-    void Thrown() { if (def.Thrown && grab.throwVel.magnitude > 2.2f) { flying = 2.2f; Sfx.Play(Snd.Whoosh, transform.position); rb.useGravity = false; if (def.kind == "spear") { rb.angularVelocity = Vector3.zero; rb.rotation = transform.rotation = Quaternion.FromToRotation(Vector3.up, grab.throwVel.normalized); } else if (def.kind == "shield") rb.angularVelocity = transform.forward * 22; else rb.angularVelocity = Vector3.Cross(Vector3.up, grab.throwVel.normalized) * 14; var d = Aim(transform.position, grab.throwVel, 28, 9); if (d != Vector3.zero) rb.linearVelocity = d * Mathf.Max(7, grab.throwVel.magnitude * 1.5f); else rb.linearVelocity = grab.throwVel * 1.5f; } }
+    void Thrown() { letGo = Time.time; if (def.Thrown && grab.throwVel.magnitude > 2.2f) { flying = 2.2f; Sfx.Play(Snd.Whoosh, transform.position); rb.useGravity = false; if (def.kind == "spear") { rb.angularVelocity = Vector3.zero; rb.rotation = transform.rotation = Quaternion.FromToRotation(Vector3.up, grab.throwVel.normalized); } else if (def.kind == "shield") rb.angularVelocity = transform.forward * 22; else rb.angularVelocity = Vector3.Cross(Vector3.up, grab.throwVel.normalized) * 14; var d = Aim(transform.position, grab.throwVel, 28, 9); if (d != Vector3.zero) rb.linearVelocity = d * Mathf.Max(7, grab.throwVel.magnitude * 1.5f); else rb.linearVelocity = grab.throwVel * 1.5f; } }
     /// <summary>A little help: bends a throw toward the dummy or a target when it is nearly on line.</summary>
     static Vector3 Aim(Vector3 from, Vector3 v, float cone, float range)
     {
         float best = cone; var r = Vector3.zero; if (DummyStand.I && DummyStand.I.dummy) Try(DummyStand.I.dummy.parts[GoreDummy.Chest].rb.position + Vector3.up * .12f); foreach (var t in Breakable.All) if (t && t.Alive) Try(t.transform.position); return r;
         void Try(Vector3 p) { float a = Vector3.Angle(v, p - from); if (a < best && (p - from).magnitude < range) { best = a; r = (p - from).normalized; } }
     }
-    /// <summary>An empty hand, squeezed, calls back the thrown weapon.</summary>
-    public static void Recall(Hand h) { Weapon best = null; foreach (var w in All) if (w.def.Thrown && w.taken && w.grab && !w.grab.Held && !w.calling && (!best || lastHand == h && (w.transform.position - h.Palm).sqrMagnitude < (best.transform.position - h.Palm).sqrMagnitude)) best = w; if (!best) return; best.calling = h; best.callFor = 0; best.rb.isKinematic = false; best.flying = 0; h.Buzz(.5f, .2f); Sfx.Play(Snd.Whoosh, h.Palm); }
+    /// <summary>An empty hand, squeezed, calls back the last weapon you threw.</summary>
+    public static void Recall(Hand h) { Weapon best = null; foreach (var w in All) if (w.def.Thrown && w.taken && w.grab && !w.grab.Held && !w.calling && (!best || w.letGo > best.letGo)) best = w; if (!best) return; best.calling = h; best.callFor = 0; best.rb.isKinematic = false; best.flying = 0; h.Buzz(.5f, .2f); Sfx.Play(Snd.Whoosh, h.Palm); }
 
     float callFor;
     void FixedUpdate()
