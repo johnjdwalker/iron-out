@@ -1,0 +1,63 @@
+using System;
+using System.Collections;
+using System.Linq;
+using UnityEngine;
+
+/// <summary>What Jd found in 0.4: eyes that dangled from nothing, rips that went the wrong way, punches that showed nothing.</summary>
+public static partial class Bot
+{
+    static IEnumerator Dangle()
+    {
+        foreach (var n in new[] { "straight", "eyes out first", "jaw hanging" })
+        {
+            yield return NewDummy(); yield return Arm("Shotgun"); var head = D.parts[2].rb; if (n == "eyes out first") { D.PopEye(0, Vector3.zero); D.PopEye(1, Vector3.zero); yield return Wait(.6f); Check(D.Nerve(0), "eyes hang on their nerves"); } if (n == "jaw hanging") { D.HangJaw(1, Vector3.right); yield return Wait(.5f); }
+            yield return Aim(() => HeadAt(new Vector3(0, 1.17f, .05f)), 1.4f); yield return Trigger(); Check(D.Dangling == 0, $"{n}: nothing is tied to the head that is gone ({D.Dangling})"); yield return Wait(2.5f); Check(D.EyeAt(0).y < .2f && D.EyeAt(1).y < .2f, $"{n}: both eyes are on the floor, {D.EyeAt(0).y:0.00} and {D.EyeAt(1).y:0.00} m up"); var c = D.parts[1].rb.position; Pic("a_eyes_" + n.Split(' ')[0], c + DummyStand.I.transform.forward * 1.5f + Vector3.up * .6f, c, 60, 1000, 900); R.grip = 0; yield return Wait(.1f);
+        }
+    }
+    /// <summary>Takes hold of him at two places and pulls left and right.</summary>
+    static IEnumerator Open(string who, Vector3 a, Vector3 b, Vector3 pull, bool halves)
+    {
+        var c = D.parts[1].rb; var fwd = c.transform.forward; if (D.Limp) fwd = Vector3.ProjectOnPlane(P.head.position - c.position, Vector3.up).normalized; var x = c.transform.right; Vector3 W(Vector3 q) { var p = c.transform.TransformPoint(q - new Vector3(0, .58f, -.03f)); if (D.Limp && Physics.Raycast(p + Vector3.up * .5f, Vector3.down, out var hit, 1, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore)) p = hit.point; return p; } var at = c.position + fwd * .62f; at.y = 0; Go(at, c.position); LookAt(c.position); yield return Wait(.2f); var h1 = Vector3.Dot(x, P.transform.right) > 0 ? L : R; var h2 = h1.other;
+        yield return Reach(h1, W(a) + fwd * .15f, P.transform.rotation, .2f); yield return Reach(h2, W(b) + fwd * .15f, P.transform.rotation, .2f); yield return Reach(h1, W(a), P.transform.rotation, .15f); yield return Reach(h2, W(b), P.transform.rotation, .15f); h1.grip = h2.grip = 1; yield return Wait(.12f); bool both = h1.dummy && h2.dummy; int cut0 = D.parts.Count(q => q.cut); var p1 = h1.tracked.position; var p2 = h2.tracked.position; var dir = c.transform.TransformDirection(pull); float worst = 0;
+        for (int k = 0; k < 170 && !D.Halved && D.parts.Count(q => q.cut) == cut0; k++) { float u = Mathf.Min(k / 70f, 1); h1.tracked.position = p1 - dir * u; h2.tracked.position = p2 + dir * u; worst = Mathf.Max(worst, Hand.Sideways(D)); yield return null; }
+        string cut = string.Join(" ", D.parts.Where(q => q.cut).Select(q => q.name)); Check(both && (halves ? D.Halved : !D.Halved && cut != ""), $"{who}: {(D.Halved ? "split left and right" : "came apart at " + cut)}, held {both}, {worst * 100:0} cm sideways"); R.grip = L.grip = 0; yield return Wait(.15f);
+    }
+    static IEnumerator Middle()
+    {
+        var side = new Vector3(.30f, 0, 0);
+        foreach (var (n, a, b) in new[] { ("chest", new Vector3(-.11f, .80f, .12f), new Vector3(.11f, .80f, .12f)), ("belly", new Vector3(-.11f, .50f, .13f), new Vector3(.11f, .50f, .13f)), ("belly and chest", new Vector3(-.12f, .48f, .12f), new Vector3(.12f, .78f, .12f)), ("shoulders", new Vector3(-.24f, .87f, .04f), new Vector3(.24f, .87f, .04f)), ("shoulder and chest", new Vector3(-.24f, .87f, .04f), new Vector3(.10f, .78f, .12f)) })
+            foreach (var k in new[] { GoreDummy.Kind.Normal, GoreDummy.Kind.Frozen }) { yield return Kind(k); yield return Open($"{k}, {n}", a, b, side, true); }
+        yield return NewDummy(); D.Die(); yield return Wait(1.5f); yield return Open("lying down", new Vector3(-.11f, .78f, .12f), new Vector3(.11f, .78f, .12f), side, true);
+        foreach (var n in new[] { "no head", "open head", "head torn off" })
+        {
+            yield return Kind(GoreDummy.Kind.Frozen); if (n == "no head") D.BurstHead(Vector3.back); else if (n == "open head") D.OpenHead(Vector3.back); else D.Sever(2, Vector3.up); yield return Wait(1.2f); yield return Open(n, new Vector3(-.11f, .80f, .12f), new Vector3(.11f, .80f, .12f), side, true); yield return Wait(.1f); var c = D.parts[1].rb.position; var f = DummyStand.I.transform.forward; Pic("a_half_" + n.Replace(' ', '_'), c + f * 1.3f + Vector3.up * .5f, c + Vector3.up * .05f, 60, 1000, 1000);
+        }
+        yield return NewDummy(); yield return Open("up and down", new Vector3(-.05f, .42f, .13f), new Vector3(.05f, .80f, .12f), new Vector3(0, .28f, 0), false);
+    }
+    /// <summary>Punches him all over and looks into every hole.</summary>
+    static IEnumerator Holes()
+    {
+        int i = 0; foreach (float y in new[] { .42f, .54f, .68f, .84f }) foreach (float t in new[] { 0f, 40, -40, 90, -90, 180 })
+        {
+            yield return Kind(GoreDummy.Kind.Frozen); var c = D.parts[y < .58f ? 0 : 1].rb.transform; int part = y < .58f ? 0 : 1; var out_ = Quaternion.AngleAxis(t, Vector3.up) * DummyStand.I.transform.forward; var mid = D.parts[0].rb.transform.TransformPoint(new Vector3(0, y - .47f, 0)); if (!Physics.Raycast(mid + out_ * .6f, -out_, out var h, 1, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore)) continue; int p = D.PartOf(h.collider); int n = 0;
+            for (; n < 14 && D.SpotStage < 2; n++) { var j = Vector3.Cross(out_, Vector3.up) * ((n % 3 - 1) * .045f) + Vector3.up * ((n % 2) * .05f - .025f); if (Physics.Raycast(mid + j + out_ * .6f, -out_, out var q, 1, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore)) D.Hit(D.PartOf(q.collider), q.point, -out_, 7, 3, Harm.Fist); yield return null; }
+            yield return Wait(.1f); Check(D.SpotStage == 2, $"{y:0.00} m, {t:0} degrees: open after {n} punches around one place, {D.Shows}"); Pic($"a_hole{i++:00}", h.point + out_ * .42f + Vector3.up * .06f, h.point, 42, 500, 500);
+        }
+    }
+    static IEnumerator Blow(Vector3 at, Vector3 from) { var rot = To(Vector3.zero, -from); yield return Reach(R, at + from * .40f, rot, .14f); R.grip = 1; yield return Reach(R, at + from * .04f, rot, .11f); yield return Reach(R, at + from * .40f, rot, .12f); }
+    static IEnumerator BrainOut()
+    {
+        foreach (bool left in new[] { false, true })
+        {
+            string who = left ? "left hand" : "right hand"; var h = left ? L : R; yield return Kind(GoreDummy.Kind.Frozen); var f = DummyStand.I.transform.forward; Vector3 Skull() => HeadAt(new Vector3(0, 1.20f, .11f)); var a = Skull() + f * .66f; a.y = 0; Go(a, Skull()); LookAt(Skull()); yield return Wait(.3f); int n = 0, first = 0;
+            for (; n < 40 && !D.HeadOpen; n++) { yield return Blow(Skull() + P.transform.right * ((n % 3 - 1) * .035f), f); if (first == 0 && D.Shows == "SKULL") { first = n + 1; Check(!D.HeadOpen, $"{who}: the skull shows after {first} punches"); Pic("a_skull", Skull() + f * .5f + P.transform.right * .15f, Skull(), 40, 900, 900); } } R.grip = 0; Check(first > 0 && n > first + 1 && D.HeadOpen, $"{who}: and it opens after {n}"); yield return Wait(.3f); int b = D.Find("Brain"); Pic("a_brain", Skull() + f * .45f + Vector3.up * .35f, D.OrganAt(b), 40, 900, 900);
+            yield return Out(h, b, "BRAIN", who);
+        }
+        foreach (bool half in new[] { true, false }) { var h = half ? R : L; yield return Kind(GoreDummy.Kind.Frozen); int b = D.Find("Heart"); Check(D.OrganNear(D.OrganAt(b), .1f) < 0, "the heart is safe inside him"); if (half) D.Split(Vector3.zero); else D.Sever(1, Vector3.up); yield return Wait(2); yield return Out(h, b, "HEART", half ? "ripped down the middle" : "ripped at the waist"); }
+    }
+    static IEnumerator Out(Hand h, int b, string n, string who)
+    {
+        h.grip = h.trigger = 0; var at = D.OrganAt(b); var away = Vector3.ProjectOnPlane(P.head.position - at, Vector3.up).normalized; var a = at + away * .5f; a.y = 0; Go(a, at); LookAt(at); yield return Wait(.2f); at = D.OrganAt(b); var rot = P.transform.rotation; yield return Reach(h, at + Vector3.up * .15f + away * .05f, rot, .3f); at = D.OrganAt(b); yield return Reach(h, at + Vector3.up * .03f, rot, .2f); h.grip = 1; yield return Wait(.1f); var q = h.held ? h.held.GetComponent<Squeeze>() : null; Check(q && q.called == n, $"{who}: the hand has the {n.ToLower()}"); if (!q) { h.grip = 0; yield break; }
+        var up = P.head.position + P.transform.forward * .34f - Vector3.up * .12f; yield return Reach(h, up, rot, .6f); yield return Wait(.3f); LookAt(q.Middle); Check((q.Middle - h.Palm).magnitude < .08f, $"{who}: it comes out with the hand"); See("a_" + n + (h.right ? "_r" : "_l")); h.other.trigger = 1; yield return Wait(.3f); Check(q && q.Tight < .05f, $"{who}: the other trigger does nothing"); h.other.trigger = 0; h.trigger = .6f; yield return Wait(.3f); Check(q && q.Tight > .5f, $"{who}: half a trigger squashes it"); See("a_" + n + "_squash"); h.trigger = 1; yield return Wait(.22f); See("a_" + n + "_burst"); yield return Wait(.3f); Check(!q && !h.held, $"{who}: smushed, {D.lastHit}"); h.trigger = h.grip = 0; yield return Wait(.2f);
+    }
+}

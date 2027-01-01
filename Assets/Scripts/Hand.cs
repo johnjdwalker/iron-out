@@ -6,7 +6,7 @@ public class Hand : MonoBehaviour
 {
     public bool right, bot; public Hand other; public Transform tracked; public Vector3 palm = new Vector3(0, -.03f, .01f);
     public float grip, trigger; public bool buttonA, buttonB; public Vector2 stick;
-    [System.NonSerialized] public Grab held; [System.NonSerialized] public GoreDummy dummy; int dummyPart; Vector3 dummyAt; float apart; public Vector3 Velocity { get; private set; } public Vector3 Spin { get; private set; }
+    [System.NonSerialized] public Grab held; [System.NonSerialized] public GoreDummy dummy; int dummyPart; Vector3 dummyAt, span; public Vector3 Velocity { get; private set; } public Vector3 Spin { get; private set; }
     /// <summary>How far the real handle in your fist stands up from where the controller points, in degrees. Measured from the controller itself.</summary>
     public float Tilt { get; private set; } = 60; InputAction aHold, aPoint; InputAction aGrip, aTrigger, aA, aB, aStick; bool was; Vector3 last; Quaternion lastR; readonly Vector3[] vs = new Vector3[5]; int vi; public bool TriggerDown { get; private set; } bool trig; public bool ADown { get; private set; } bool aWas; float callTime;
     public Vector3 Palm => transform.TransformPoint(palm); /* A held controller is a fist with the palm facing inward, so the hand is rolled a quarter turn from where the controller points. */ public Quaternion Roll => Quaternion.Euler(0, 0, right ? -90 : 90); public Quaternion Rot => transform.rotation * Quaternion.Inverse(Roll); public static readonly Collider[] hits = new Collider[48];
@@ -35,16 +35,23 @@ public class Hand : MonoBehaviour
     {
         var gun = other.held ? other.held.GetComponent<Gun>() : null; if (gun && gun.re && gun.re.Take(this)) return; if (AmmoBelt.I && AmmoBelt.I.Give(this)) return;
         var victim = DummyStand.I ? DummyStand.I.dummy : null; if (victim && (eye = victim.EyeNear(Fingers, .075f)) >= 0) { eyeOf = victim; Buzz(.5f, .05f); Sfx.Play(Snd.Squish, Fingers, .5f, 1.4f); return; }
+        int o = victim ? victim.OrganNear(Vector3.Lerp(Palm, Fingers, .35f), .105f) : -1; if (o >= 0) { victim.TakeOrgan(o).Take(this); Buzz(.7f, .08f); return; }
         int n = Physics.OverlapSphereNonAlloc(Palm, .11f, hits, LayerMask.GetMask("Grab", "Dummy"), QueryTriggerInteraction.Ignore); Grab best = null; float bd = 9; GoreDummy bodyHit = null; int part = -1; float pd = 9; Vector3 at = default;
         for (int k = 0; k < n; k++)
         {
             var c = hits[k]; var p = c.ClosestPoint(Palm); float d = (p - Palm).magnitude; var gr = c.GetComponentInParent<Grab>(); if (gr) { if (!gr.locked && (gr.allow == null || gr.allow(this)) && d < bd) { bd = d; best = gr; } continue; }
             var b = c.GetComponentInParent<GoreDummy>(); if (b && d < pd) { pd = d; bodyHit = b; part = b.PartOf(c); at = p; }
         }
-        if (best) best.Take(this); else if (part >= 0) { dummy = bodyHit; dummyPart = part; dummyAt = dummy.parts[part].rb.transform.InverseTransformPoint(at); dummy.Hold(part, 1); effort = Vector3.zero; apart = other.dummy == dummy ? Wide() : 0; if (other.dummy == dummy) other.apart = apart; Buzz(.5f, .05f); } else own = PlayerLife.I.TakeOwn(this);
+        if (best) best.Take(this); else if (part >= 0) { dummy = bodyHit; dummyPart = part; dummyAt = dummy.parts[part].rb.transform.InverseTransformPoint(at); dummy.Hold(part, 1); effort = Vector3.zero; if (other.dummy == dummy) span = other.span = Span(); Buzz(.5f, .05f); } else own = PlayerLife.I.TakeOwn(this);
     }
-    float tearing; float Wide() => Mathf.Abs(Vector3.Dot(Palm - other.Palm, dummy.parts[GoreDummy.Chest].rb.transform.right));
-    static bool Side(int p) => p <= 3 || p == 6;
+    float tearing; /// <summary>From the left hand to the right, seen from his chest.</summary>
+    Vector3 Span() { var r = right ? this : other; return dummy.parts[GoreDummy.Chest].rb.transform.InverseTransformDirection(r.Palm - r.other.Palm); }
+    bool OnArm => dummyPart is 3 or 6; bool OnBody => dummyPart <= GoreDummy.Head || OnArm && (other.OnArm || dummy.NearJoint(dummyPart, dummy.parts[dummyPart].rb.transform.TransformPoint(dummyAt), .15f));
+    /// <summary>How far your hands have gone apart to his left and right since you took hold, or 0 when you pull some other way.</summary>
+    public static float Sideways(GoreDummy d)
+    {
+        var h = PlayerBody.Hands[0]; if (!h || h.dummy != d || h.other.dummy != d || !d.CanSplit || !h.OnBody || !h.other.OnBody) return 0; var now = h.Span(); var g = now - h.span; float s = g.x * Mathf.Sign(now.x); return s > Mathf.Abs(g.y) ? s : 0;
+    }
     void Open() { if (held) held.Drop(this); Free(); }
     void LateUpdate() { if (eyeOf) { eyeOf.HoldEye(eye, Fingers, Rot); if (eyeOf.Nerve(eye)) Buzz(.25f, .02f); } }
     void Free() { own = false; rack = null; if (eyeOf) eyeOf.DropEye(eye, Velocity); eyeOf = null; if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
@@ -75,7 +82,7 @@ public class Hand : MonoBehaviour
     void FixedUpdate()
     {
         Punch();
-        if (!dummy) return; var rb = dummy.parts[dummyPart].rb; var w = rb.transform.TransformPoint(dummyAt); var d = Palm - w; if (right) { float stretch = other.dummy == dummy && Side(dummyPart) && Side(other.dummyPart) && !(dummyPart == GoreDummy.Pelvis ^ other.dummyPart == GoreDummy.Pelvis) ? Wide() - apart : 0; if (stretch > .15f) { float b = Mathf.Clamp01(stretch * 2); Buzz(b, .02f); other.Buzz(b, .02f); } tearing = stretch > .40f ? tearing + Time.fixedDeltaTime : 0; if (tearing > .35f) { tearing = 0; dummy.Split(Vector3.zero); Free(); other.Free(); Buzz(1, .3f); other.Buzz(1, .3f); return; } }   // pulling hard sideways with both hands, and keeping it up, rips him down the middle
+        if (!dummy) return; var rb = dummy.parts[dummyPart].rb; var w = rb.transform.TransformPoint(dummyAt); var d = Palm - w; if (right) { float stretch = Sideways(dummy); if (stretch > .15f) { float b = Mathf.Clamp01(stretch * 2); Buzz(b, .02f); other.Buzz(b, .02f); } tearing = stretch > .33f ? tearing + Time.fixedDeltaTime : 0; if (tearing > .25f) { tearing = 0; dummy.Split(Vector3.zero); Free(); other.Free(); Buzz(1, .3f); other.Buzz(1, .3f); return; } }   // pulling hard sideways with both hands, and keeping it up, rips him down the middle
         if (d.magnitude > .7f) { Free(); return; }
         Pull(rb, w, d); if (d.magnitude > .05f) Buzz(Mathf.Clamp01(d.magnitude * 3), .02f);
     }
