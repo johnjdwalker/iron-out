@@ -131,7 +131,7 @@ public class Shop : MonoBehaviour
     BuildPart Wanted() => parts.Find(p => !p.placed && p.def.Base) ?? parts.Find(p => !p.placed && !p.def.attach && p.grab.Held) ?? parts.Find(p => !p.placed && !p.def.attach);
     public string Step()
     {
-        var p = Wanted(); if (p) return p.shaped ? $"Get the {p.def.label} from the shelf and put it on the blue hologram." : p.onAnvil && p.heat > .35f ? "Hit it with the HAMMER when the ring gets small." : p.heat > .6f ? $"The {p.def.label} is glowing. Put it on the ANVIL." : $"Get the {p.def.label} and hold it in the FORGE until it glows.";
+        var p = Wanted(); if (p) return p.shaped ? $"Get the {p.def.label} from the shelf and put it on the blue hologram." : p.onAnvil && global::Press.I && global::Press.I.part == p && p.heat > .3f ? "Push the green PRESS button." : p.onAnvil && p.heat > .35f ? "Hit it with the HAMMER when the ring gets small." : p.heat > .6f ? $"The {p.def.label} is glowing. Put it on the ANVIL." : $"Get the {p.def.label} and hold it in the FORGE until it glows.";
         int w = parts.Sum(q => q.welds.Count(x => x < 1)); if (w > 0) return $"Hold the TORCH on the yellow dots. {w} left."; for (int k = 0; k < wired.Length; k++) if (!wired[k]) return $"Use the WIRE GUN. Connect the {P(Def.wires[k * 2]).def.label} to the {P(Def.wires[k * 2 + 1]).def.label}."; return "Everything is in place. Press POWER UP!";
     }
     public static string Wrap(string s, int n) { var o = new System.Text.StringBuilder(); int c = 0; foreach (var w in s.Split(' ')) { if (c + w.Length > n) { o.Append('\n'); c = 0; } o.Append(w).Append(' '); c += w.Length + 1; } return o.ToString(); }

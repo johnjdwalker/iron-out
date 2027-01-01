@@ -10,12 +10,12 @@ public class Cuts
     public void Clear() { foreach (var g in (Groove[])own.Clone()) Drop(g); count = 0; }
     public void Push(MaterialPropertyBlock b) { b.SetVectorArray("_CutAt", at); b.SetVectorArray("_CutDown", down); b.SetVectorArray("_CutAxis", axis); b.SetFloat("_CutCount", count); }
 }
-public class Groove { public GameObject faces; public GoreDummy d; public int part, sore = -1; public Vector3 at, axis, down; public float r, cut, u; public Transform T => d ? d.parts[part].rb.transform : PlayerBody.I.bones[part]; public Vector3 Rest => PlayerBody.Rest[part] + at; }
+public class Groove { public GameObject faces; public HangingArm hang; public GoreDummy d; public int part, sore = -1; public Vector3 at, axis, down; public float r, cut, u; public Transform T => d ? d.parts[part].rb.transform : PlayerBody.I.bones[part]; public Vector3 Rest => PlayerBody.Rest[part] + at; }
 
 /// <summary>Saws through an arm: push the edge on it and draw the blade back and forth. Flesh first, then the bone, then the rest.</summary>
 public class Saw
 {
-    public readonly Groove g; readonly Weapon w; float last, sound; bool has; public static readonly List<Groove> Grooves = new List<Groove>(); const float Bone0 = .36f, Bone1 = .64f; public bool OnBone => g.cut > Bone0 && g.cut < Bone1;
+    public readonly Groove g; readonly Weapon w; float last, sound; bool has; public static readonly List<Groove> Grooves = new List<Groove>(); const float Bone0 = .36f, Bone1 = .64f; public bool OnBone => !g.hang && g.cut > Bone0 && g.cut < Bone1;
     Saw(Weapon w, Groove g) { this.w = w; this.g = g; }
     static void Closest(Vector3 a, Vector3 b, Vector3 c, Vector3 d, out Vector3 p, out Vector3 q, out float t)
     {
@@ -26,31 +26,31 @@ public class Saw
     {
         Saw Look(GoreDummy d, int part)
         {
-            var T = d ? d.parts[part].rb.transform : PlayerBody.I.bones[part]; var L = PlayerBody.Rest[part + 1] - PlayerBody.Rest[part]; Vector3 c0 = T.position, c1 = T.TransformPoint(L); Closest(a, b, c0, c1, out var p, out var q, out float u); if ((p - q).magnitude > .11f || u < .10f || u > (d ? d.Left(part) : .96f) || Mathf.Abs(Vector3.Dot((b - a).normalized, (c1 - c0).normalized)) > .8f) return null;
-            var old = Grooves.Find(x => x.d == d && x.part == part && Mathf.Abs(x.u - u) * L.magnitude < .05f); if (old != null && old.cut < .06f) { Grooves.Remove(old); (d ? d.Saws : PlayerLife.I.Saws).Drop(old); old = null; } var g = old; if (g == null) { g = new Groove { d = d, part = part, u = u, axis = L.normalized }; Slicer.Girth(DummyStand.I.prefab.parts[part].piece.GetComponent<MeshFilter>().sharedMesh, L * u, g.axis, out g.at, out g.r); }
-            var toward = T.InverseTransformPoint(p) - g.at; toward -= g.axis * Vector3.Dot(toward, g.axis); var face = T.InverseTransformDirection(w.transform.right * Mathf.Sign(w.def.EdgeAt.x + .0001f)); var into = Vector3.Cross(g.axis, T.InverseTransformDirection((b - a).normalized)).normalized; if (Vector3.Dot(into, face) < 0) into = -into; if (Vector3.Dot(into, face) < .55f) return null;   // the flat of the blade does not saw
+            var T = d ? d.parts[part].rb.transform : PlayerBody.I.bones[part]; var L = PlayerBody.Rest[part + 1] - PlayerBody.Rest[part]; Vector3 c0 = T.position, c1 = T.position + T.rotation * L; Closest(a, b, c0, c1, out var p, out var q, out float u); if ((p - q).magnitude > .11f || u < .10f || u > .96f || Mathf.Abs(Vector3.Dot((b - a).normalized, (c1 - c0).normalized)) > .8f) return null;
+            var old = Grooves.Find(x => x.d == d && x.part == part && Mathf.Abs(x.u - u) * L.magnitude < .05f); if (old == null && (d ? u > d.Left(part) : PlayerLife.I.Lost(w.grab.main.other))) return null; if (old != null && old.cut < .06f) { Grooves.Remove(old); (d ? d.Saws : PlayerLife.I.Saws).Drop(old); old = null; } var g = old; if (g == null) { g = new Groove { d = d, part = part, u = u, axis = L.normalized }; Slicer.Girth(DummyStand.I.prefab.parts[part].piece.GetComponent<MeshFilter>().sharedMesh, L * u, g.axis, out g.at, out g.r); }
+            var toward = Quaternion.Inverse(T.rotation) * (p - T.position) - g.at; toward -= g.axis * Vector3.Dot(toward, g.axis); var face = T.InverseTransformDirection(w.transform.right * Mathf.Sign(w.def.EdgeAt.x + .0001f)); var into = Vector3.Cross(g.axis, T.InverseTransformDirection((b - a).normalized)).normalized; if (Vector3.Dot(into, face) < 0) into = -into; if (Vector3.Dot(into, face) < .55f) return null;   // the flat of the blade does not saw
             if (old == null) { if (toward.magnitude > g.r + .030f || Vector3.Dot(toward, into) > g.r * .5f) return null; g.down = into; Grooves.Add(g); if (Grooves.Count > 24) Grooves.RemoveAt(0); } else if (Vector3.Dot(into, g.down) < .6f || toward.magnitude > g.r + .02f) return null; return new Saw(w, g);
         }
         Grooves.RemoveAll(x => x.cut >= 1 || x.d == null && !ReferenceEquals(x.d, null)); var dm = DummyStand.I ? DummyStand.I.dummy : null; if (dm) foreach (int k in new[] { 3, 4, 6, 7 }) { var s = Look(dm, k); if (s != null) return s; }
-        var h = w.grab.main; if (Settings.SelfHurt && h && !w.grab.second && !PlayerLife.I.Lost(h.other) && !h.other.held) foreach (int k in h.right ? new[] { 6, 7 } : new[] { 3, 4 }) { var s = Look(null, k); if (s != null) return s; } return null;
+        var h = w.grab.main; if (Settings.SelfHurt && h && !w.grab.second && (!PlayerLife.I.Lost(h.other) || PlayerLife.I.Hanging(h.other) != null) && !h.other.held) foreach (int k in h.right ? new[] { 6, 7 } : new[] { 3, 4 }) { var s = Look(null, k); if (s != null) return s; } return null;
     }
     public bool Over { get; private set; } public string Info = "";
     /// <summary>Moves the blade to where the cut lets it be. It sinks in only as fast as you saw.</summary>
     public Vector3 Guide(Vector3 pos, Quaternion rot, Vector3 a, Vector3 b)
     {
-        var T = g.T; if (!T || Over) { Over = true; return pos; } var G = T.TransformPoint(g.at); var ax = T.TransformDirection(g.axis); var dn = T.TransformDirection(g.down); Vector3 e0 = pos + rot * a, e1 = pos + rot * b, ed = (e1 - e0).normalized; float x = Mathf.Clamp(Vector3.Dot(G - e0, ed), 0, (e1 - e0).magnitude); var q = e0 + ed * x - G; float s = Vector3.Dot(q, dn), along = Vector3.Dot(q, ax), deep = -g.r + 2 * g.r * g.cut + .004f; if (Vector3.Dot(rot * Vector3.right * Mathf.Sign(a.x + .0001f), dn) < .35f || s < -g.r - .035f || Mathf.Abs(along) > .17f || q.magnitude > .28f) { Debug.Log($"[Iron] saw left: s {s:0.000} along {along:0.000} q {q.magnitude:0.000} r {g.r:0.000} cut {g.cut:0.00}"); Over = true; return pos; }
+        var T = g.T; if (!T || Over) { Over = true; return pos; } var G = T.position + T.rotation * g.at; var ax = T.TransformDirection(g.axis); var dn = T.TransformDirection(g.down); Vector3 e0 = pos + rot * a, e1 = pos + rot * b, ed = (e1 - e0).normalized; float x = Mathf.Clamp(Vector3.Dot(G - e0, ed), 0, (e1 - e0).magnitude); var q = e0 + ed * x - G; float s = Vector3.Dot(q, dn), along = Vector3.Dot(q, ax), deep = -g.r + 2 * g.r * g.cut + .004f; if (Vector3.Dot(rot * Vector3.right * Mathf.Sign(a.x + .0001f), dn) < .35f || s < -g.r - .035f || Mathf.Abs(along) > .17f || q.magnitude > .28f) { Debug.Log($"[Iron] saw left: s {s:0.000} along {along:0.000} q {q.magnitude:0.000} r {g.r:0.000} cut {g.cut:0.00}"); Over = true; return pos; }
         Info = $"s {s:0.000} deep {deep:0.000} along {along:0.000}"; if (g.d) g.d.Steady(g.part); float slide = Vector3.Dot(G - pos, ed), d = has ? Mathf.Abs(slide - last) : 0; last = slide; has = true; pos -= ax * along; bool press = s > deep - .014f; if (s > deep) pos -= dn * (s - deep); if (press && d > .0006f && d < .16f) Stroke(d, G + dn * deep, ed); return pos;
     }
     void Stroke(float d, Vector3 at, Vector3 ed)
     {
         bool bone = OnBone; float was = g.cut; g.cut = Mathf.Min(1, g.cut + d * w.sharp * (bone ? .22f : .46f)); float more = g.cut - was; var h = w.grab.main; if (h) h.Buzz(bone ? .8f : .4f, .02f); sound -= d;
         if (sound < 0) { sound = bone ? .09f : .13f; if (bone) { Sfx.Play(Snd.Grind, at, .55f, 1.5f); Fx.I.Puff(at, Vector3.up * .15f + Random.insideUnitSphere * .2f, new Color(.55f, .48f, .36f), .05f, .5f); } else Sfx.Play(Snd.Squish, at, .55f, Random.Range(.8f, 1.1f)); Blood.I.Drop(at, ed * Random.Range(-.8f, .8f) + Vector3.up * .3f, 1); if (Random.value < .4f) Blood.I.Spray(at, ed * Mathf.Sign(Random.value - .5f) + Vector3.up * .4f, .6f); if (was >= Bone0 && was - more * 3 < Bone0) Sfx.Play(Snd.Crack, at, .5f, 1.3f); }
-        if (g.d) g.d.Gash(g, more); else PlayerLife.I.Gash(g, more); if (g.cut < 1) return; Over = true; Sfx.Play(Snd.Crack, at); Sfx.Play(Snd.Squish, at, 1, .8f); if (h) h.Buzz(1, .25f); if (g.d) g.d.SawOff(g); else PlayerLife.I.CutOff(h.other, g.part, g.at, g.axis, null);
+        if (g.d) g.d.Gash(g, more); else PlayerLife.I.Gash(g, more); if (!g.hang && g.cut >= .5f && g.cut < 1) { Sfx.Play(Snd.Crack, at, 1, .8f); Sfx.Play(Snd.Squish, at, .8f, .7f); if (h) h.Buzz(1, .2f); if (g.d) g.d.Crack(g); else PlayerLife.I.CutOff(h.other, g.part, g.at, g.axis, null, g); } if (g.cut < 1) return; Over = true; Sfx.Play(Snd.Crack, at); Sfx.Play(Snd.Squish, at, 1, .8f); if (h) h.Buzz(1, .25f); if (g.d) g.d.SawOff(g); else PlayerLife.I.Sever(h.other, g);
     }
     /// <summary>Where the cut is in the skin, and how wide it is open.</summary>
     public static void Open(Groove g, Cuts cuts, Vector4[] wounds, Vector4[] kinds, System.Func<int> slot)
     {
-        if (!g.faces) { var r = DummyStand.I.prefab.parts[g.part].piece; var off = DummyStand.I.prefab.parts[g.part].rb.transform.InverseTransformPoint(r.transform.position); g.faces = new GameObject("Inside the cut"); g.faces.transform.SetParent(g.T, false); g.faces.transform.localPosition = off; g.faces.AddComponent<MeshFilter>().sharedMesh = Slicer.Faces(r.GetComponent<MeshFilter>().sharedMesh, g.at - off, g.axis, .0075f); g.faces.AddComponent<MeshRenderer>().sharedMaterial = r.sharedMaterial; } cuts.Set(g);
+        if (!g.faces) { var r = DummyStand.I.prefab.parts[g.part].piece; var off = DummyStand.I.prefab.parts[g.part].rb.transform.InverseTransformPoint(r.transform.position); g.faces = new GameObject("Inside the cut"); g.faces.transform.SetParent(g.T, false); g.faces.transform.localPosition = off; g.faces.AddComponent<MeshFilter>().sharedMesh = Slicer.Faces(r.GetComponent<MeshFilter>().sharedMesh, g.at - off, g.axis, .0075f, g.d ? .94f : Mathf.Lerp(.9f, .7f, (g.part is 4 or 7 ? g.u - .5f : 0) / .4f)); g.faces.AddComponent<MeshRenderer>().sharedMaterial = r.sharedMaterial; } cuts.Set(g);
         if (g.sore < 0) g.sore = slot(); var o = g.Rest - g.down * g.r; wounds[g.sore] = new Vector4(o.x, o.y, o.z, .018f + .020f * g.cut); kinds[g.sore] = new Vector4(0, 1, .25f, .9f);
     }
 }
@@ -62,9 +62,14 @@ public partial class GoreDummy
     public void Steady(int i) { for (int k = i < 6 ? 3 : 6, e = k + 3; k < e; k++) { var b = parts[k].rb; if (b && !b.isKinematic && !parts[k].cut) { b.linearVelocity *= .8f; b.angularVelocity *= .8f; } } }
     int Slot() => woundCount < wounds.Length ? woundCount++ : Random.Range(0, wounds.Length);
     public void Note(string s) { lastHit = s; Changed?.Invoke(); }
-    public void Gash(Groove g, float more) { Saw.Open(g, saws, wounds, kinds, Slot); if (g.cut > .1f) Reveal(g.part); if (parts[g.part].rb) Steady(g.part); Ail(more * 12); Push(); string s = g.cut is > .36f and < .64f ? "SAWING BONE" : "SAWING FLESH"; if (lastHit != s) Note(s); }
-    /// <summary>The arm comes off exactly where it was sawn.</summary>
+    public void Gash(Groove g, float more) { if (!g.hang) Saw.Open(g, saws, wounds, kinds, Slot); if (g.cut > .1f) Reveal(g.part); if (parts[g.part].rb) Steady(g.part); Ail(more * 12); Push(); string s = g.hang ? "HANGING ON\nCUT THE REST" : g.cut is > .36f and < .64f ? "SAWING BONE" : "SAWING FLESH"; if (lastHit != s) Note(s); }
+    /// <summary>The last bit is cut and it falls.</summary>
     public void SawOff(Groove g)
+    {
+        if (!g.hang) Crack(g); if (!g.hang) return; var rb = g.hang.GetComponent<Rigidbody>(); g.hang.Release(); var at = g.T.TransformPoint(g.at); var n = g.T.TransformDirection(g.axis); rb.AddForce((Vector3.down + n * .5f) * rb.mass * .5f, ForceMode.Impulse); Blood.I.Spray(at, n, 3); Blood.I.Spray(at, -n + Vector3.up, 2); Chunks(at, n, 1); Ail(6); Note("SAWN OFF");
+    }
+    /// <summary>The bone gives way exactly where it was sawn, and the arm hangs down.</summary>
+    public void Crack(Groove g)
     {
         int i = g.part, c = i + 1; var t = parts[i].rb.transform; var at = t.TransformPoint(g.at); var n = t.TransformDirection(g.axis); Reveal(i); parts[i].loose = true; Rigidbody host; bool child = !parts[c].cut;
         if (child) { Reveal(c); var p = parts[c]; if (p.joint) Destroy(p.joint); p.joint = null; p.cut = p.loose = true; host = p.rb; } else { var o = new GameObject("Sawn piece") { layer = LayerMask.NameToLayer("Grab") }; o.transform.SetPositionAndRotation(at, t.rotation); host = o.AddComponent<Rigidbody>(); host.mass = 1.5f; var gr = o.AddComponent<Grab>(); gr.rb = host; litter.Add(o); }
@@ -79,6 +84,6 @@ public partial class GoreDummy
             if (k.attachedRigidbody != parts[i].rb) continue; var up = k.transform.up * (k.height / 2 - k.radius); Vector3 a = k.transform.position - up, b = k.transform.position + up; if (Vector3.Dot(b - a, n) < 0) (a, b) = (b, a); float r = k.radius; void Set(CapsuleCollider cc, Vector3 p, Vector3 q) { var d = q - p; cc.transform.SetPositionAndRotation((p + q) / 2, d.sqrMagnitude > 1e-6f ? Quaternion.FromToRotation(Vector3.up, d) : Quaternion.identity); cc.radius = r; cc.height = d.magnitude + 2 * r; }
             if (Vector3.Dot(b - at, n) > 0) { var s = new GameObject("Shape") { layer = host.gameObject.layer }; var cc = s.AddComponent<CapsuleCollider>(); var p = a + Vector3.Project(at - a, b - a) + n * r; Set(cc, Vector3.Dot(b - p, n) > 0 ? p : b, b); s.transform.SetParent(host.transform, true); } var e = a + Vector3.Project(at - a, b - a) - n * r; Set(k, a, Vector3.Dot(e - a, n) > 0 ? e : a);
         }
-        sawn[i] = g.u - .04f; host.AddForce((Vector3.down + n * .5f) * host.mass * .5f, ForceMode.Impulse); Blood.I.Spray(at, n, 3); Blood.I.Spray(at, -n + Vector3.up, 2); Bleeding(i, at, 16, 9); if (child) Bleeding(c, at, 12, 6); Chunks(at, n, 1); Ail(10); Push(); Note("SAWN OFF");
+        sawn[i] = g.u - .04f; HangingArm.On(host, g, block); Blood.I.Spray(at, n, 2); Bleeding(i, at, 16, 9); if (child) Bleeding(c, at, 12, 6); Ail(4); Push(); Note("HANGING ON\nCUT THE REST");
     }
 }

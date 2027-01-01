@@ -22,7 +22,7 @@ public class PlayerLife : MonoBehaviour
     }
     /// <summary>Knocked out: you wake up back at the bench, and he waits a little.</summary>
     void Down() { downs++; Heal(); flash = 1.6f; B.left.LetGo(); B.right.LetGo(); GetComponent<Rig>().Place(); if (DummyStand.I.dummy) DummyStand.I.dummy.Calm(4); Shop.I.Say("You got knocked out! You are back at the bench with full health."); Sfx.Play(Snd.Boom, B.head.position, .6f, .5f); }
-    public void Heal() { hp = 100; count = 0; for (int k = 0; k < 2; k++) { lost[k] = 0; grow[k] = 1; if (stump[k]) Destroy(stump[k]); from[k] = k == 0 ? 3 : 6; } Mend(); Push(); }
+    public void Heal() { hp = 100; count = 0; for (int k = 0; k < 2; k++) { if (hanging[k] != null && hanging[k].hang) Destroy(hanging[k].hang.gameObject); hanging[k] = null; lost[k] = 0; grow[k] = 1; if (stump[k]) Destroy(stump[k]); from[k] = k == 0 ? 3 : 6; } Mend(); Push(); }
 
     void Push() { block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", count); saws.Push(block); foreach (var g in Saw.Grooves) if (ReferenceEquals(g.d, null) && g.faces) g.faces.GetComponent<MeshRenderer>().SetPropertyBlock(block); B.skin.SetPropertyBlock(block); block.SetFloat("_Near", 1); foreach (var r in inside) if (r) r.SetPropertyBlock(block); block.SetFloat("_Near", 0); }   // what is under the skin only shows where you are cut
     void Mark(int bone, Vector3 w, float size) { int k = count < wounds.Length ? count++ : Random.Range(0, wounds.Length); var r = B.bones[bone].InverseTransformPoint(w) + PlayerBody.Rest[bone]; wounds[k] = new Vector4(r.x, r.y, r.z, size); kinds[k] = new Vector4(.42f, 0, 1, 1); Push(); }
@@ -31,7 +31,7 @@ public class PlayerLife : MonoBehaviour
     {
         float dt = Time.deltaTime; since += dt; bool m = Mender; if (hp < 100 && since > (m ? .6f : 4)) hp = Mathf.Min(100, hp + (m ? 14 : 5) * dt);
         if (count > 0 && since > (m ? 1 : 15)) { float f = Mathf.Exp(-dt * (m ? 1.1f : .3f)); bool any = false; for (int k = 0; k < count; k++) { wounds[k].w *= f; if (wounds[k].w > .004f) any = true; } if (!any) { count = 0; Mend(); } Push(); }   // wounds close up
-        for (int k = 0; k < 2; k++) { if (lost[k] > 0) { lost[k] += dt; if (lost[k] < 5 && (dripIn -= dt) < 0) { dripIn = .09f; Blood.I.Drop(Stub(k) + Random.insideUnitSphere * .02f, Random.insideUnitSphere * .6f, .9f); } if (lost[k] > (m ? 3 : 25)) { lost[k] = 0; grow[k] = .02f; Sfx.Play(Snd.Squish, Shoulder(k), 1, .7f); } } else if (grow[k] < 1) grow[k] = Mathf.Min(1, grow[k] + dt / 1.2f); if (stump[k] && grow[k] > .45f) { Destroy(stump[k]); from[k] = k == 0 ? 3 : 6; } }
+        for (int k = 0; k < 2; k++) { if (lost[k] > 0) { lost[k] += dt; if (lost[k] < 5 && (dripIn -= dt) < 0) { dripIn = .09f; Blood.I.Drop(Stub(k) + Random.insideUnitSphere * .02f, Random.insideUnitSphere * .6f, .9f); } if (lost[k] > (m ? 3 : 25)) { if (hanging[k] != null && hanging[k].hang) Sever(k == 0 ? B.right : B.left, hanging[k]); lost[k] = 0; grow[k] = .02f; Sfx.Play(Snd.Squish, Shoulder(k), 1, .7f); } } else if (grow[k] < 1) grow[k] = Mathf.Min(1, grow[k] + dt / 1.2f); if (stump[k] && grow[k] > .45f) { Destroy(stump[k]); from[k] = k == 0 ? 3 : 6; } }
         Inner(count > 0 && !B.suit);
         if (Settings.SelfHurt) { Stab(B.right, B.left); Stab(B.left, B.right); } Show(dt);
     }
@@ -64,11 +64,14 @@ public class PlayerLife : MonoBehaviour
         var o = h.other; int b = o.right ? 3 : 6; h.own = false; var L = PlayerBody.Rest[b + 1] - PlayerBody.Rest[b]; CutOff(o, b, L * .14f, L.normalized, h);
     }
     readonly int[] from = { 3, 6 }; readonly GameObject[] stump = new GameObject[2]; public int From(int side) => from[side];
-    public void Place(int side, Vector3 p, Quaternion q) { if (stump[side]) stump[side].transform.SetPositionAndRotation(p, q); }
+    public void Place(int side, Vector3 p, Quaternion q) { if (stump[side]) stump[side].transform.SetPositionAndRotation(p, q); if (hanging[side] != null && hanging[side].hang) hanging[side].hang.Follow(Time.deltaTime); }
     /// <summary>Your arm comes off at this place. The end stays on you, and the rest becomes something you can pick up.</summary>
-    public void CutOff(Hand o, int seg, Vector3 at, Vector3 axis, Hand taker)
+    readonly Groove[] hanging = new Groove[2]; public Groove Hanging(Hand h) => hanging[Side(h)];
+    /// <summary>The strap it was hanging on is cut too.</summary>
+    public void Sever(Hand o, Groove g) { int k = Side(o); if (!g.hang) { CutOff(o, g.part, g.at, g.axis, null); return; } var rb = g.hang.GetComponent<Rigidbody>(); var gr = rb.GetComponent<Grab>(); gr.allow = null; g.hang.Release(); hanging[k] = null; lost[k] = .01f; var T = B.bones[g.part]; var w = T.position + T.rotation * g.at; var n = T.rotation * g.axis; rb.AddForce(n * .5f, ForceMode.VelocityChange); for (int q = 0; q < 3; q++) Blood.I.Spray(w, n + Random.insideUnitSphere * .7f, 3); Hurt(8, w, true); }
+    public void CutOff(Hand o, int seg, Vector3 at, Vector3 axis, Hand taker, Groove half = null)
     {
-        int k = Side(o), b = o.right ? 3 : 6; o.LetGo(); foreach (var x in Saw.Grooves.ToArray()) if (ReferenceEquals(x.d, null) && x.part >= b && x.part < b + 3) { saws.Drop(x); Saw.Grooves.Remove(x); } var pf = DummyStand.I.prefab; var T = B.bones[seg]; var w = T.TransformPoint(at); var n = T.TransformDirection(axis); var g = new GameObject("Your arm") { layer = LayerMask.NameToLayer("Grab") }; g.transform.SetPositionAndRotation(w, T.rotation); if (stump[k]) Destroy(stump[k]); var s = stump[k] = new GameObject("Stump"); s.transform.SetParent(transform, false); s.transform.SetPositionAndRotation(T.position, T.rotation); from[k] = seg;
+        int k = Side(o), b = o.right ? 3 : 6; o.LetGo(); foreach (var x in Saw.Grooves.ToArray()) if (ReferenceEquals(x.d, null) && x.part >= b && x.part < b + 3) { saws.Drop(x); if (x != half) Saw.Grooves.Remove(x); } var pf = DummyStand.I.prefab; var T = B.bones[seg]; var w = T.TransformPoint(at); var n = T.TransformDirection(axis); var g = new GameObject("Your arm") { layer = LayerMask.NameToLayer("Grab") }; g.transform.SetPositionAndRotation(w, T.rotation); if (stump[k]) Destroy(stump[k]); var s = stump[k] = new GameObject("Stump"); s.transform.SetParent(transform, false); s.transform.SetPositionAndRotation(T.position, T.rotation); from[k] = seg;
         for (int i = seg; i < b + 3; i++)
         {
             var rs = new List<Renderer> { pf.parts[i].piece }; rs.AddRange(pf.parts[i].bones); var inv = pf.parts[i].rb.transform.worldToLocalMatrix; foreach (var r in rs)
@@ -79,10 +82,10 @@ public class PlayerLife : MonoBehaviour
             if (i == b + 2) { var h = new GameObject("Shape") { layer = g.layer }; h.transform.SetPositionAndRotation(B.bones[i].position, B.bones[i].rotation); h.transform.SetParent(g.transform, true); var bx = h.AddComponent<BoxCollider>(); bx.center = new Vector3(0, -.065f, .08f); bx.size = new Vector3(.10f, .045f, .18f); }
             else { var a = i == seg ? w : B.bones[i].position; var z = B.bones[i + 1].position; var h = new GameObject("Shape") { layer = g.layer }; h.transform.SetPositionAndRotation((a + z) / 2, Quaternion.FromToRotation(Vector3.up, z - a)); h.transform.SetParent(g.transform, true); var c = h.AddComponent<CapsuleCollider>(); c.radius = .045f; c.height = (z - a).magnitude; }
         }
-        var rb = g.AddComponent<Rigidbody>(); rb.mass = 2; var gr = g.AddComponent<Grab>(); gr.rb = rb; arms.Add(g); if (arms.Count > 4) { Destroy(arms[0]); arms.RemoveAt(0); } if (taker) gr.Take(taker); lost[k] = .01f; grow[k] = 0; for (int q = 0; q < count; q++) if (wounds[q].x * (k == 0 ? 1 : -1) > .2f) wounds[q].w = 0; Push(); for (int q = 0; q < 3; q++) Blood.I.Spray(w, n + Random.insideUnitSphere * .7f, 3); Sfx.Play(Snd.Crack, w); Sfx.Play(Snd.Squish, w, 1, .8f); B.left.Buzz(1, .4f); B.right.Buzz(1, .4f); Hurt(20, w, true);
+        var rb = g.AddComponent<Rigidbody>(); rb.mass = 2; var gr = g.AddComponent<Grab>(); gr.rb = rb; arms.Add(g); if (arms.Count > 4) { Destroy(arms[0]); arms.RemoveAt(0); } if (taker) gr.Take(taker); if (half != null) { hanging[k] = half; gr.allow = _ => false; HangingArm.On(rb, half, block); } lost[k] = .01f; grow[k] = 0; for (int q = 0; q < count; q++) if (wounds[q].x * (k == 0 ? 1 : -1) > .2f) wounds[q].w = 0; Push(); for (int q = 0; q < 3; q++) Blood.I.Spray(w, n + Random.insideUnitSphere * .7f, 3); Sfx.Play(Snd.Crack, w); Sfx.Play(Snd.Squish, w, 1, .8f); B.left.Buzz(1, .4f); B.right.Buzz(1, .4f); Hurt(half != null ? 12 : 20, w, true);
     }
     int Slot() => count < wounds.Length ? count++ : Random.Range(0, wounds.Length);
-    readonly Cuts saws = new Cuts(); public Cuts Saws => saws; void Mend() { saws.Clear(); Saw.Grooves.RemoveAll(x => ReferenceEquals(x.d, null)); } float ache; public void Gash(Groove g, float more) { if (g.sore >= count) g.sore = -1; Saw.Open(g, saws, wounds, kinds, Slot); Push(); since = 0; ache += more * 25; if (ache > 4) { Hurt(ache, B.bones[g.part].position, true); ache = 0; } }
+    readonly Cuts saws = new Cuts(); public Cuts Saws => saws; void Mend() { saws.Clear(); Saw.Grooves.RemoveAll(x => ReferenceEquals(x.d, null) && !x.hang); } float ache; public void Gash(Groove g, float more) { if (g.hang) lost[g.part < 6 ? 0 : 1] = .01f; if (g.sore >= count) g.sore = -1; if (!g.hang) Saw.Open(g, saws, wounds, kinds, Slot); Push(); since = 0; ache += more * 25; if (ache > 4) { Hurt(ache, B.bones[g.part].position, true); ache = 0; } }
     SkinnedMeshRenderer inner; readonly List<Renderer> inside = new List<Renderer>();
     /// <summary>What is under your own skin: the same muscle and bones the dummy has. It is only drawn while you have a wound.</summary>
     void Inner(bool on)
