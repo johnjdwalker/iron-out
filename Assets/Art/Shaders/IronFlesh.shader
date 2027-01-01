@@ -25,7 +25,9 @@ Shader "Iron/Flesh"
         #define MAXW 32
         float4 _Wounds[MAXW];   // rest position, radius
         float4 _WoundKind[MAXW]; // x: depth 0..1, y: bruise only
-        float _WoundCount;
+        float4 _WoundEnd[MAXW];  // where a shot came out, and how wide the tunnel is
+        float4 _DentAt[4], _DentTo[4]; float _DentCount;   // pushed in: place and radius, depth
+        float _WoundCount; static float hole;
         float4 _CutAt[4], _CutDown[4], _CutAxis[4]; float _CutCount, _Near; static float nearest;   // saw cuts: start and half width, direction and depth, along the limb and how far it reaches sideways
         float4 _Grow;   // an arm growing back: which side (0 is off), where it starts, how far this layer is, how far the fur is
         float Along(float3 r) { return .885 - r.y + (r.y < .14 ? .9 * max(0, r.z + .01) : 0); }
@@ -38,15 +40,18 @@ Shader "Iron/Flesh"
         Varyings Vert(Attributes v)
         {
             Varyings o = (Varyings)0; UNITY_SETUP_INSTANCE_ID(v); UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO(o);
-            o.wp = TransformObjectToWorld(v.pos.xyz); o.cs = TransformWorldToHClip(o.wp); o.n = TransformObjectToWorldNormal(v.n); o.rest = v.rest; o.col = v.col; o.fog = ComputeFogFactor(o.cs.z); return o;
+            o.wp = TransformObjectToWorld(v.pos.xyz); o.n = TransformObjectToWorldNormal(v.n);
+            for (int j = 0; j < (int)_DentCount; j++) { float k = saturate(1 - length(v.rest - _DentAt[j].xyz) / max(_DentAt[j].w, .001)); k = k * k * (3 - 2 * k); o.wp -= o.n * k * _DentTo[j].x * (_Layer > 1.5 && _Layer < 2.5 ? .5 : 1); }
+            o.cs = TransformWorldToHClip(o.wp); o.rest = v.rest; o.col = v.col; o.fog = ComputeFogFactor(o.cs.z); return o;
         }
         // x: how far inside an open wound (negative is outside), y: blood around it, z: bruise
         float3 Wounds(float3 p, float n)
         {
-            float3 r = float3(-1, 0, 0); nearest = -1;
+            float3 r = float3(-1, 0, 0); nearest = -1; hole = -1; bool organ = _Layer > 1.5 && _Layer < 2.5 && _Bone < .5;
             [loop] for (int i = 0; i < (int)_WoundCount; i++)
             {
-                float3 q = p - _Wounds[i].xyz; float d = length(q), R = _Wounds[i].w; float4 k = _WoundKind[i]; float through = k.w > 1.5, dark = k.w; k.w = k.y > .5 || through ? 0 : k.w;   // through: the ribs are broken and an organ shows
+                float3 q = p - _Wounds[i].xyz; float d = length(q), R = _Wounds[i].w, W = _WoundEnd[i].w;
+                if (W > 0) { float3 ab = _WoundEnd[i].xyz - _Wounds[i].xyz; float e = length(q - ab * saturate(dot(q, ab) / max(dot(ab, ab), 1e-6))); hole = max(hole, W * (.94 + .12 * n) - e); r.y = max(r.y, .9 * saturate((W * 1.5 - e) / (W * .3))); } if (organ) continue; float4 k = _WoundKind[i]; float through = k.w > 1.5, dark = k.w; k.w = k.y > .5 || through ? 0 : k.w;   // through: the ribs are broken and an organ shows
                 float open = k.y > .5 ? -1 : (_Layer > .5 && _Layer < 2.5 ? R * (k.x * 1.25 - .55) : R) - d + (n - .5) * R * (_Layer > .5 && _Layer < 1.5 ? .7 - .6 * k.w : .7);
                 if (_Bone > .5) open = through > .5 ? R * 1.05 - d + (n - .5) * R * .5 : -1;
                 r.x = max(r.x, open); if (k.y < .5) nearest = max(nearest, R * 1.4 - d);
@@ -81,7 +86,7 @@ Shader "Iron/Flesh"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float fine = Noise3(i.rest * _BumpScale), n = Noise3(i.rest * 85) * .65 + fine * .35;
-                float3 w = Wounds(i.rest, n); if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-w.x);
+                float3 w = Wounds(i.rest, n); if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-w.x); clip(-hole);
                 float wet = 0; if (_Grow.x != 0) { float left = Grown(i.rest, n); clip(left); wet = saturate(1 - (_Grow.z - Along(i.rest)) / .03); float t = Along(i.rest), bare = saturate((t - _Grow.w + (fine - .5) * .05) / .012) * saturate((.765 - t) / .012); if (_Layer < .5) i.col = lerp(i.col, float4(.60, .40, .33, .42), bare); }
                 float3 c = i.col.rgb * _BaseColor.rgb; float s = _Smooth;
                 bool hide = _Layer < .5 || _Layer > 2.5; float fur = hide ? saturate(i.col.a * 2 - 1) : 0;
@@ -123,7 +128,7 @@ Shader "Iron/Flesh"
             #pragma vertex Vert
             #pragma fragment FragD
             #pragma multi_compile_instancing
-            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; float x = Wounds(i.rest, n).x; if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-x); if (_Grow.x != 0) clip(Grown(i.rest, n)); return i.cs.z; }
+            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; float x = Wounds(i.rest, n).x; if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-x); clip(-hole); if (_Grow.x != 0) clip(Grown(i.rest, n)); return i.cs.z; }
             ENDHLSL
         }
     }

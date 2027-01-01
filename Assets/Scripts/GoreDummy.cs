@@ -42,15 +42,16 @@ public partial class GoreDummy : MonoBehaviour
     Vector3 FromRest(int part, Vector3 r) => parts[part].rb.transform.TransformPoint(parts[part].rest.inverse.MultiplyPoint3x4(r));
 
     /// <summary>The one way to hurt him. Returns false if nothing was hit.</summary>
-    public bool Hit(int part, Vector3 point, Vector3 dir, float damage, float impulse, Harm harm, float size = .02f)
+    public bool Hit(int part, Vector3 point, Vector3 dir, float damage, float impulse, Harm harm, float size = .02f, bool through = false)
     {
         if (part < 0 || Halved && part == Head && !headOff) return false; var p = parts[part]; dir.Normalize(); bool poke = harm == Harm.Bullet || harm == Harm.Stab; if (kind == Kind.Frozen) impulse *= .12f; p.rb.AddForceAtPosition(dir * impulse, point, ForceMode.Impulse); lastHit = p.name.Split('_')[0].ToUpperInvariant() + " " + Mathf.RoundToInt(damage);
-        if (harm == Harm.Fist) Bruise(part, point, dir, damage); bool open = harm != Harm.Fist && (harm != Harm.Blunt || damage > 14); if (harm != Harm.Fist) Wound(part, point, open ? size : size * 1.6f, harm == Harm.Blunt ? .55f : 1, !open, open ? 1 : Mathf.Clamp01(damage / 30) * .6f);
+        if (harm == Harm.Fist) Bruise(part, point, dir, damage); bool open = harm != Harm.Fist && (harm != Harm.Blunt || damage > 14); if (harm != Harm.Fist && !through) Wound(part, point, open ? size : size * 1.6f, harm == Harm.Blunt ? .55f : 1, !open, open ? 1 : Mathf.Clamp01(damage / 30) * .6f);
         if (open) { Blood.I.Spray(point, harm == Harm.Bullet || harm == Harm.Pellet ? -dir : Vector3.Lerp(dir, Vector3.up, .3f), Mathf.Clamp(damage / 18, .4f, 3)); Bleeding(part, point, 3 + damage * .22f, Mathf.Clamp(damage * .12f, 1.5f, 9)); }
         if (harm == Harm.Bullet || harm == Harm.Pellet)   // and out the other side
         {
             var far = point + dir * .7f; RaycastHit best = default; float bd = 9; foreach (var c in p.rb.GetComponentsInChildren<Collider>()) if (PartOf(c) == part && c.Raycast(new Ray(far, -dir), out var h, .7f) && h.distance < bd) { bd = h.distance; best = h; }
-            if (bd < 9 && harm == Harm.Bullet) { Wound(part, best.point, size * 1.7f, 1, false, 1); Blood.I.Spray(best.point, dir, 1.4f); Bleeding(part, best.point, 6, 3); }
+            if (through && Pierce(part, point, dir, Mathf.Max(.0125f, size * .95f), Mathf.Max(.0125f, size * .95f))) { }
+            else if (bd < 9 && harm == Harm.Bullet) { Wound(part, best.point, size * 1.7f, 1, false, 1); Blood.I.Spray(best.point, dir, 1.4f); Bleeding(part, best.point, 6, 3); }
         }
         if (part == Head && !headGone) { var at = ToRest(Head, point); if ((at - new Vector3(0, 1.139f, .155f)).magnitude < .036f) { float side = parts[Head].rb.transform.InverseTransformDirection(dir).x; if (Mathf.Abs(side) < .12f) side = UnityEngine.Random.value < .5f ? 1 : -1; nose = Mathf.Clamp(nose + Mathf.Sign(side) * damage / 15, -1.15f, 1.15f); lastHit = "NOSE " + Mathf.RoundToInt(damage); Bleeding(Head, point, 16, 7); } }
         float mult = part == Head ? 2.4f : part <= Chest ? 1 : .55f; Ail(damage * mult * (harm == Harm.Fist ? .8f : .4f)); p.hurt += damage * (harm == Harm.Sharp ? 1.5f : poke ? .5f : 1);
@@ -123,7 +124,7 @@ public partial class GoreDummy : MonoBehaviour
     }
     void Push()
     {
-        block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", woundCount); saws.Push(block); foreach (var g in Saw.Grooves) if (g.d == this && g.faces) g.faces.GetComponent<MeshRenderer>().SetPropertyBlock(block); skin.SetPropertyBlock(block); flesh.SetPropertyBlock(block); foreach (var p in parts) { if (p.piece) p.piece.SetPropertyBlock(block); foreach (var x in p.bones) if (x) x.SetPropertyBlock(block); } openHead.SetPropertyBlock(block); foreach (var x in chin) if (x) x.SetPropertyBlock(block); halfR[0].SetPropertyBlock(block); halfL[0].SetPropertyBlock(block); foreach (var x in extra) if (x) x.SetPropertyBlock(block);
+        block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", woundCount); block.SetVectorArray("_WoundEnd", ends); block.SetVectorArray("_DentAt", dentAt); block.SetVectorArray("_DentTo", dentTo); block.SetFloat("_DentCount", Mathf.Min(dents, 4)); foreach (var o in organs) if (o) o.GetComponent<Renderer>().SetPropertyBlock(block); saws.Push(block); foreach (var g in Saw.Grooves) if (g.d == this && g.faces) g.faces.GetComponent<MeshRenderer>().SetPropertyBlock(block); skin.SetPropertyBlock(block); flesh.SetPropertyBlock(block); foreach (var p in parts) { if (p.piece) p.piece.SetPropertyBlock(block); foreach (var x in p.bones) if (x) x.SetPropertyBlock(block); } openHead.SetPropertyBlock(block); foreach (var x in chin) if (x) x.SetPropertyBlock(block); halfR[0].SetPropertyBlock(block); halfL[0].SetPropertyBlock(block); foreach (var x in extra) if (x) x.SetPropertyBlock(block);
     }
     /// <summary>Parts that were torn stop bending and show their cut ends instead.</summary>
     void Redraw()
@@ -136,7 +137,7 @@ public partial class GoreDummy : MonoBehaviour
     /// <summary>Tears a part off where it joins its parent.</summary>
     public void Sever(int child, Vector3 kick)
     {
-        var p = parts[child]; if (p.cut || p.parent < 0) return; p.cut = true; if (child == Head) headOff = true; var q = parts[p.parent]; if (p.joint) { if (Application.isPlaying) Destroy(p.joint); else DestroyImmediate(p.joint); p.joint = null; }
+        var p = parts[child]; if (p.cut || p.parent < 0) return; p.cut = true; if (child == Chest) Close(h => h.part <= Chest && h.low < .60f && h.high > .56f); if (child == Head) headOff = true; var q = parts[p.parent]; if (p.joint) { if (Application.isPlaying) Destroy(p.joint); else DestroyImmediate(p.joint); p.joint = null; }
         p.loose = q.loose = true; Reveal(child); Reveal(p.parent);
         var at = FromRest(child, p.tear); var at2 = FromRest(p.parent, p.tear); Ring(p.tear, child == Chest ? .12f : .045f);
         if (child == Chest) { Vein(Chest, new Vector3(.10f, .585f, .10f), .17f); Vein(Chest, new Vector3(-.13f, .590f, .02f), .11f); Vein(Pelvis, new Vector3(-.09f, .565f, .13f), .20f); Vein(Pelvis, new Vector3(.17f, .565f, .03f), .15f); }
@@ -153,7 +154,7 @@ public partial class GoreDummy : MonoBehaviour
     /// <summary>Rips him down the middle, from the top of his head to the bottom. His right side takes over the chest body and his left side the pelvis body.</summary>
     public void Split(Vector3 kick)
     {
-        if (!CanSplit) return; RipJaw(kick); parts[Pelvis].rb.isKinematic = false; var c = parts[Chest].rb; var pe = parts[Pelvis].rb; var hd = parts[Head].rb; Halved = true;
+        if (!CanSplit) return; Close(h => h.part <= Head); RipJaw(kick); parts[Pelvis].rb.isKinematic = false; var c = parts[Chest].rb; var pe = parts[Pelvis].rb; var hd = parts[Head].rb; Halved = true;
         void Gone(UnityEngine.Object o) { if (!o) return; if (Application.isPlaying) Destroy(o); else DestroyImmediate(o); }
         Gone(parts[Chest].joint); if (!headOff) Gone(parts[Head].joint); foreach (int a in new[] { 3, 6 }) if (!parts[a].cut) { var j = parts[a].joint; if (a == 6) j.connectedBody = null; }
         var m = c.transform.localToWorldMatrix * parts[Chest].rest.inverse; var rot = c.transform.rotation; foreach (int k in headOff ? new[] { Pelvis } : new[] { Pelvis, Head }) { var rb = parts[k].rb; var at = m.MultiplyPoint3x4(parts[k].tear); rb.transform.SetPositionAndRotation(at, rot); rb.position = at; rb.rotation = rot; rb.linearVelocity = rb.angularVelocity = Vector3.zero; }
@@ -263,7 +264,7 @@ public partial class GoreDummy : MonoBehaviour
     /// <summary>A heavy blow: the top of the skull comes off and the brain shows.</summary>
     public void OpenHead(Vector3 dir)
     {
-        if (headOpen || headGone) return; if (jawHang) { RipJaw(dir); foreach (float x in new[] { -.035f, 0, .035f }) Wound(Head, FromRest(Head, new Vector3(x, 1.062f, .08f)), .052f, 1, false, 1); } headOpen = true; Reveal(Head); Loose(skullCap, .3f, dir + Vector3.up * 1.5f); var top = FromRest(Head, new Vector3(0, 1.26f, 0)); Blood.I.Spray(top, dir + Vector3.up, 3); Bleeding(Head, top, 16, 9); Chunks(top, dir, 3); Redraw(); hp = 0; Die();
+        if (headOpen || headGone) return; if (jawHang) { RipJaw(dir); foreach (float x in new[] { -.035f, 0, .035f }) Wound(Head, FromRest(Head, new Vector3(x, 1.062f, .08f)), .052f, 1, false, 1); } headOpen = true; Close(h => h.part == Head); Reveal(Head); Loose(skullCap, .3f, dir + Vector3.up * 1.5f); var top = FromRest(Head, new Vector3(0, 1.26f, 0)); Blood.I.Spray(top, dir + Vector3.up, 3); Bleeding(Head, top, 16, 9); Chunks(top, dir, 3); Redraw(); hp = 0; Die();
     }
     Rigidbody jawBody; bool jawHang; GutRope jawString, jawThread; public bool JawHangs => jawHang && !jawOff; public bool JawOff => jawOff; public Vector3 JawTip => jawBody ? jawBody.transform.TransformPoint(jawTip) : Vector3.zero; Vector3 jawTip; public const float JawOpen = 24;
     /// <summary>How far the loose jaw hangs open, in degrees.</summary>
@@ -311,7 +312,7 @@ public partial class GoreDummy : MonoBehaviour
     /// <summary>A shotgun up close: nothing above the neck is left.</summary>
     public void BurstHead(Vector3 dir)
     {
-        if (headGone) return; RipJaw(dir); var c = FromRest(Head, new Vector3(0, 1.17f, .02f)); Reveal(Head); PopEye(0, dir, false); PopEye(1, dir, false); LetGo(dir);
+        if (headGone) return; Close(h => h.part == Head); RipJaw(dir); var c = FromRest(Head, new Vector3(0, 1.17f, .02f)); Reveal(Head); PopEye(0, dir, false); PopEye(1, dir, false); LetGo(dir);
         Shatter(headOpen ? openHead : parts[Head].piece, 28, c, dir, 1); Shatter(skull, 14, c, dir, 1.1f); if (!headOpen) Shatter(skullCap, 7, c, dir, 1.3f); if (!jawOff) Shatter(jaw, 4, c, dir, .9f); int b = Organ("Brain"); if (b >= 0) { var br = organs[b].GetComponent<Renderer>(); Shatter(br, 12, c, dir, .8f); br.enabled = false; }
         headGone = headOff = true; bleeds.RemoveAll(x => x.part == Head); parts[Head].cut = true; parts[Chest].loose = true; Reveal(Chest); foreach (var r in parts[Head].bones) if (r) r.enabled = false; foreach (var k in parts[Head].rb.GetComponentsInChildren<Collider>()) if (PartOf(k) == Head) k.enabled = false; Chunks(c, dir, 9);
         for (int k = 0; k < 4; k++) Blood.I.Spray(c, dir + UnityEngine.Random.insideUnitSphere * .9f + Vector3.up * .5f, 3); Ring(new Vector3(0, .99f, 0), .07f); Bleeding(Chest, FromRest(Chest, new Vector3(0, 1.0f, 0)), 20, 13); Redraw(); hp = 0; Die();

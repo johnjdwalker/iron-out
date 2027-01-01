@@ -61,7 +61,7 @@ public partial class GoreDummy
     readonly Cuts saws = new Cuts(); public Cuts Saws => saws; /// <summary>An arm with a blade in it does not swing around.</summary>
     public void Steady(int i) { for (int k = i < 6 ? 3 : 6, e = k + 3; k < e; k++) { var b = parts[k].rb; if (b && !b.isKinematic && !parts[k].cut) { b.linearVelocity *= .8f; b.angularVelocity *= .8f; } } }
     /// <summary>A place to keep a wound. When all are taken an old small one makes room, never a hole you punched or a cut you are sawing.</summary>
-    int Slot() { if (woundCount < wounds.Length) return woundCount++; int k = 0; for (int t = 0; t < 60; t++) { k = Random.Range(0, wounds.Length); int q = k; if (!spots.Exists(s => s.slot == q) && !Saw.Grooves.Exists(g => g.d == this && g.sore == q)) break; } return k; }
+    int Slot() { if (woundCount < wounds.Length) { ends[woundCount] = Vector4.zero; return woundCount++; } int k = 0; for (int t = 0; t < 60; t++) { k = Random.Range(0, wounds.Length); int q = k; if (!spots.Exists(s => s.slot == q) && !Saw.Grooves.Exists(g => g.d == this && g.sore == q) && ends[q].w == 0) break; } ends[k] = Vector4.zero; return k; }
     public void Note(string s) { lastHit = s; Changed?.Invoke(); }
     public void Gash(Groove g, float more) { if (!g.hang) Saw.Open(g, saws, wounds, kinds, Slot); if (g.cut > .1f) Reveal(g.part); if (parts[g.part].rb) Steady(g.part); Ail(more * 12); Push(); string s = g.hang ? "HANGING ON\nCUT THE REST" : g.cut is > .36f and < .64f ? "SAWING BONE" : "SAWING FLESH"; if (lastHit != s) Note(s); }
     /// <summary>The last bit is cut and it falls.</summary>

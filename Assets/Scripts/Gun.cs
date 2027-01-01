@@ -31,6 +31,9 @@ public class Gun : MonoBehaviour
         if (n == "Flashlight") { lamp = new GameObject("Lamp").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = a.def.Center + Vector3.forward * .05f; lamp.type = LightType.Spot; lamp.range = 12; lamp.spotAngle = 42; lamp.intensity = 2.2f; }
     }
     public void AttachAll() { foreach (var a in w.attachments.ToArray()) if (a) Attach(a); }
+    static readonly List<Vector3> shot = new List<Vector3>();
+    /// <summary>Everything but the submachine guns shoots clean through him.</summary>
+    public bool Through => D.pellets == 1 && D.fire != "nail" && !(D.auto && D.damage <= 17);
     static readonly RaycastHit[] line = new RaycastHit[24];
     /// <summary>The first thing in the way that isn't the gun itself: a short gun is shorter than the run-up the ray takes.</summary>
     bool First(Vector3 from, Vector3 dir, out RaycastHit hit) { hit = default; float d = 99; int n = Physics.RaycastNonAlloc(from, dir, line, 60, Mask, QueryTriggerInteraction.Ignore); for (int i = 0; i < n; i++) if (line[i].distance < d && !line[i].collider.transform.IsChildOf(transform)) { d = line[i].distance; hit = line[i]; } return d < 99; }
@@ -42,17 +45,18 @@ public class Gun : MonoBehaviour
         if (D.fire == "energy") { var ec = D.name == "Scepter" ? new Color(.3f, .7f, 3) : new Color(3, .7f, .15f); Shot.Fire(Shot.Kind.Energy, m, f * 26, D.damage, ec, transform); Sfx.Play(Snd.Blast, m, .8f, D.name == "Scepter" ? 1 : 1.5f); return; }
         if (D.fire == "shock") { var c = new[] { new Color(2, .3f, 3), new Color(.3f, .8f, 3), new Color(3, .3f, .2f), new Color(3, 1.2f, .2f), new Color(.3f, 3, .5f), new Color(3, 2, .3f) }; for (int q = 0; q < 6; q++) Fx.I.Line(m, m + (f + Random.insideUnitSphere * .3f) * 3.2f, c[q], .03f, .28f, true); for (int q = 0; q < 18; q++) Fx.I.Puff(m + f * .2f, (f + Random.insideUnitSphere * .45f) * 7, c[q % 6], .16f, .35f); Fx.I.Flash(m, c[0], 22); Sfx.Play(Snd.Thunder, m); Boom.Push(m - f * .25f, 4.2f, D.damage, 55, f, transform); return; }
         if (D.fire == "rail") { Rail(m, f); return; }
-        float spread = D.spread * (dot ? .6f : 1);
+        float spread = D.spread * (dot ? .6f : 1); shot.Clear(); GoreDummy load = null; int into = 0; float hurt = 0; var mid = Vector3.zero;
         for (int q = 0; q < D.pellets; q++)
         {
             var dir = Quaternion.AngleAxis(Random.Range(0, 360f), f) * Quaternion.AngleAxis(Random.Range(0, spread) * (D.pellets > 1 ? 1 : .5f), transform.up) * f; if (!First(m - f * .1f, dir, out var hit)) continue;
-            if (q % 3 == 0) Fx.I.Line(m, hit.point, new Color(1.2f, .9f, .5f, .5f), .004f, .05f, false); float fall = D.pellets > 1 ? Mathf.Clamp(1.25f - hit.distance / 9, .3f, 1) : 1; Weapon.Harmful(hit.collider, hit.point, hit.normal, dir, D.damage * fall, D.pellets > 1 ? 2.3f * fall : D.damage * .28f, D.pellets > 1 ? Harm.Pellet : Harm.Bullet, D.pellets > 1 ? .016f : D.name == "Rifle" ? .017f : .013f, true); if (D.fire == "nail") Nail(hit, dir);
+            if (q % 3 == 0) Fx.I.Line(m, hit.point, new Color(1.2f, .9f, .5f, .5f), .004f, .05f, false); float fall = D.pellets > 1 ? Mathf.Clamp(1.25f - hit.distance / 9, .3f, 1) : 1; if (D.pellets > 1 && hit.collider.GetComponentInParent<GoreDummy>() is var gd && gd && !gd.Halved && gd.PartOf(hit.collider) is 0 or 1) { load = gd; into += gd.PartOf(hit.collider); hurt += D.damage * fall; mid += hit.point; shot.Add(hit.point); continue; } Weapon.Harmful(hit.collider, hit.point, hit.normal, dir, D.damage * fall, D.pellets > 1 ? 2.3f * fall : D.damage * .28f, D.pellets > 1 ? Harm.Pellet : Harm.Bullet, D.pellets > 1 ? .016f : D.name == "Rifle" ? .017f : .013f, true, Through); if (D.fire == "nail") Nail(hit, dir);
         }
+        if (!load) return; mid /= shot.Count; int on = into * 2 > shot.Count ? 1 : 0; if (shot.Count >= 4) { load.Buckshot(on, mid, f, hurt, 2.3f * shot.Count, shot); return; } foreach (var p in shot) load.Hit(on, p, f, hurt / shot.Count, 2.3f, Harm.Pellet, .016f);
     }
     /// <summary>The rail gun goes through everything in its way.</summary>
     void Rail(Vector3 m, Vector3 f)
     {
-        var c = new Color(.5f, 1.4f, 3); var at = m; var end = m + f * 40; GoreDummy did = null; for (int k = 0; k < 4; k++) { if (!Physics.Raycast(at, f, out var h, 40, Mask, QueryTriggerInteraction.Ignore)) break; if (!h.collider.transform.IsChildOf(transform)) { var d = h.collider.GetComponentInParent<GoreDummy>(); if (!d || d != did) Weapon.Harmful(h.collider, h.point, h.normal, f, D.damage, 26, Harm.Bullet, .030f, true); did = d; Fx.I.Sparks(h.point, h.normal, 18, c, 6); if (!d && !h.collider.attachedRigidbody && !h.collider.GetComponentInParent<Breakable>()) { end = h.point; break; } } at = h.point + f * .30f; }
+        var c = new Color(.5f, 1.4f, 3); var at = m; var end = m + f * 40; GoreDummy did = null; for (int k = 0; k < 4; k++) { if (!Physics.Raycast(at, f, out var h, 40, Mask, QueryTriggerInteraction.Ignore)) break; if (!h.collider.transform.IsChildOf(transform)) { var d = h.collider.GetComponentInParent<GoreDummy>(); if (!d || d != did) Weapon.Harmful(h.collider, h.point, h.normal, f, D.damage, 26, Harm.Bullet, .030f, true, true); did = d; Fx.I.Sparks(h.point, h.normal, 18, c, 6); if (!d && !h.collider.attachedRigidbody && !h.collider.GetComponentInParent<Breakable>()) { end = h.point; break; } } at = h.point + f * .30f; }
         Fx.I.Line(m, end, c, .05f, .22f, false); Fx.I.Line(m, end, new Color(1.5f, 2, 2.6f), .018f, .35f, true); Fx.I.Flash(m, c, 20); Sfx.Play(Snd.Thunder, m, .8f, 1.5f);
     }
     /// <summary>The nail stays in what it hits.</summary>

@@ -44,9 +44,9 @@ public class Weapon : MonoBehaviour
     }
 
     /// <summary>Everything that hurts or breaks something goes through here.</summary>
-    public static bool Harmful(Collider c, Vector3 p, Vector3 n, Vector3 dir, float damage, float impulse, Harm kind, float size, bool mark)
+    public static bool Harmful(Collider c, Vector3 p, Vector3 n, Vector3 dir, float damage, float impulse, Harm kind, float size, bool mark, bool through = false)
     {
-        var d = c.GetComponentInParent<GoreDummy>(); if (d) { d.Hit(d.PartOf(c), p, dir, damage, impulse, kind, size); Sfx.Play(kind == Harm.Blunt ? Snd.Crack : kind == Harm.Fist ? Snd.Tap : Snd.Squish, p, Mathf.Clamp01(.4f + damage / 50)); return true; }
+        var d = c.GetComponentInParent<GoreDummy>(); if (d) { d.Hit(d.PartOf(c), p, dir, damage, impulse, kind, size, through); Sfx.Play(kind == Harm.Blunt ? Snd.Crack : kind == Harm.Fist ? Snd.Tap : Snd.Squish, p, Mathf.Clamp01(.4f + damage / 50)); return true; }
         var b = c.GetComponentInParent<Breakable>(); if (b) { b.Hit(p, dir, damage); return true; }
         if (c.attachedRigidbody && !c.attachedRigidbody.isKinematic) c.attachedRigidbody.AddForceAtPosition(dir * impulse, p, ForceMode.Impulse); if (mark) { Fx.I.Sparks(p, n, 7, new Color(1.5f, 1, .5f)); Fx.I.Hole(p, n, c.attachedRigidbody ? c.transform : null); } return false;
     }

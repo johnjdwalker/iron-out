@@ -44,6 +44,18 @@ public static partial class Bot
             yield return Wait(.1f); Check(D.SpotStage == 2, $"{y:0.00} m, {t:0} degrees: open after {n} punches around one place, {D.Shows}"); Pic($"a_hole{i++:00}", h.point + out_ * .42f + Vector3.up * .06f, h.point, 42, 500, 500);
         }
     }
+    static IEnumerator ThroughHim()
+    {
+        int i = 0; foreach (var (gun, spot) in new[] { ("Revolver", new Vector3(.01f, .80f, .1f)), ("Revolver", new Vector3(.055f, .70f, .1f)), ("Pistol", new Vector3(-.03f, .52f, .1f)), ("Pistol", new Vector3(.02f, 1.215f, .1f)), ("AK", new Vector3(.07f, .84f, .1f)), ("Revolver", new Vector3(.295f, .70f, -.02f)), ("SMG", new Vector3(-.03f, .52f, .1f)) })
+        {
+            yield return Kind(GoreDummy.Kind.Frozen); yield return Arm(gun); bool head = spot.y > 1, arm = spot.x > .2f; int part = head ? 2 : arm ? 3 : spot.y > .58f ? 1 : 0; var rest = head ? new Vector3(0, 1, -.02f) : arm ? PlayerBody.Rest[3] : part == 1 ? new Vector3(0, .58f, -.03f) : new Vector3(0, .47f, 0); Vector3 At() => D.parts[part].rb.transform.TransformPoint(spot - rest); yield return Aim(At, 1.3f); var dir = R.held.transform.forward; yield return Trigger(.03f); yield return Wait(.7f); Check(gun == "SMG" ? D.Holes == 0 : D.Holes >= 1 && D.WentThrough != "", $"{gun}: {D.Holes} tunnels, through the {D.WentThrough}, {D.hp:0} hp"); var c = At(); R.grip = 0; yield return Reach(R, P.head.position - P.transform.forward * .2f + P.transform.right * .4f, P.transform.rotation, .1f);
+            Vector3 mid = D.parts[part].rb.GetComponentsInChildren<Collider>().First(x => D.PartOf(x) == part).bounds.center; Pic($"b_in{i}", c - dir * .42f, c, 30, 700, 700); Pic($"b_in{i}s", c - dir * .36f + P.transform.right * .09f + Vector3.up * .05f, c, 30, 700, 700); Pic($"b_out{i}", c + dir * .75f + Vector3.up * .02f, c, 30, 700, 700); i++;
+        }
+        foreach (var gun in new[] { "Shotgun", "SawedOff" })
+        {
+            yield return Kind(GoreDummy.Kind.Frozen); yield return Arm(gun); Vector3 At() => D.parts[0].rb.transform.TransformPoint(new Vector3(0, .06f, .1f)); yield return Aim(At, 1.3f); var dir = R.held.transform.forward; for (int k = 1; k < 3; k++) { yield return Trigger(.03f); yield return Wait(1.3f); Check(k == 1 ? D.Dent > .02f && D.Holes == 0 : D.Holes == 1, $"{gun} shot {k}: dent {D.Dent * 100:0.0} cm, {D.Holes} holes, {D.lastHit}, {D.hp:0} hp"); Check(!D.parts.Any(p => p.cut), "and he stays in one piece"); var c = At(); Pic($"b_{gun}{k}", c - dir * .55f, c, 42, 900, 900); if (k == 1) Pic($"b_{gun}{k}p", c + P.transform.right * .55f - dir * .1f, c, 42, 900, 900); Pic($"b_{gun}{k}s", c - dir * .42f + P.transform.right * .24f + Vector3.up * .06f, c, 42, 900, 900); Pic($"b_{gun}{k}o", c + dir * .85f, c, 42, 900, 900); } R.grip = 0; yield return Wait(.1f);
+        }
+    }
     static IEnumerator Blow(Vector3 at, Vector3 from) { var rot = To(Vector3.zero, -from); yield return Reach(R, at + from * .40f, rot, .14f); R.grip = 1; yield return Reach(R, at + from * .04f, rot, .11f); yield return Reach(R, at + from * .40f, rot, .12f); }
     static IEnumerator BrainOut()
     {
