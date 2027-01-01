@@ -9,10 +9,12 @@ public class Sfx : MonoBehaviour
 {
     const int Rate = 24000; static Sfx i; readonly Dictionary<Snd, AudioClip> clips = new Dictionary<Snd, AudioClip>(); AudioSource[] pool; int next; readonly Dictionary<Snd, (AudioSource s, float until)> loops = new Dictionary<Snd, (AudioSource, float)>();
     static Sfx I { get { if (!i) { i = new GameObject("Sounds").AddComponent<Sfx>(); i.Make(); } return i; } }
+    /// <summary>For the videos: what was heard, and the sounds themselves.</summary>
+    public static Action<Snd, float, float> Heard; public static AudioClip Clip(Snd s) => I.clips[s];
     static AudioSource Source(Transform t) { var g = new GameObject("Sound"); g.transform.SetParent(t); var s = g.AddComponent<AudioSource>(); s.spatialBlend = 1; s.minDistance = .7f; s.maxDistance = 30; s.playOnAwake = false; return s; }
     public static void Play(Snd s, Vector3 p, float vol = 1, float pitch = 1)
     {
-        if (!Application.isPlaying) return; var a = I.pool[I.next++ % I.pool.Length]; a.transform.position = p; a.clip = I.clips[s]; a.volume = Mathf.Clamp01(vol); a.pitch = pitch * UnityEngine.Random.Range(.94f, 1.06f); a.Play();
+        if (!Application.isPlaying) return; Heard?.Invoke(s, vol, pitch); var a = I.pool[I.next++ % I.pool.Length]; a.transform.position = p; a.clip = I.clips[s]; a.volume = Mathf.Clamp01(vol); a.pitch = pitch * UnityEngine.Random.Range(.94f, 1.06f); a.Play();
     }
     /// <summary>Call every frame while it should go on; it stops by itself.</summary>
     public static void Loop(Snd s, Vector3 p, float vol = 1)

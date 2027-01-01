@@ -342,7 +342,7 @@ public partial class GoreDummy : MonoBehaviour
 
     public void Tick(float dt)
     {
-        if (!ready) return; Drain(dt); bool limp = Limp;
+        if (!ready) return; Drain(dt); Talk(dt); bool limp = Limp;
         if (!limp)
         {
             if (kind == Kind.Fighter) Think(dt); muscle = Stiff ? 1 : Mathf.MoveTowards(muscle, 1, dt * .55f); var r = parts[Pelvis].rb; float k = Mathf.Lerp(.25f, 1, muscle);

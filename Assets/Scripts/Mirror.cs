@@ -5,6 +5,8 @@ using UnityEngine.Rendering.Universal;
 public class Mirror : MonoBehaviour
 {
     public static Mirror I; public Renderer glass; public Vector2 size = new Vector2(.9f, 1.7f); public Camera cam; public bool On { get; private set; } public RenderTexture Picture { get; private set; } SkinnedMeshRenderer twin; MaterialPropertyBlock block, wounds; static readonly int Tex = Shader.PropertyToID("_MainTex"), Lit = Shader.PropertyToID("_Lit");
+    /// <summary>For the videos, so you can be seen from outside.</summary>
+    public static bool Always;
     void Awake() { I = this; block = new MaterialPropertyBlock(); wounds = new MaterialPropertyBlock(); }
     void Start()
     {
@@ -13,7 +15,7 @@ public class Mirror : MonoBehaviour
     }
     void LateUpdate()
     {
-        var p = PlayerBody.I; var e = transform.InverseTransformPoint(p.head.position); On = e.z > .06f && e.z < 4.5f && Mathf.Abs(e.x) < 3.5f && Vector3.Dot(p.head.forward, (transform.position - p.head.position).normalized) > .25f; cam.enabled = twin.enabled = On; block.SetFloat(Lit, On ? 1 : 0); block.SetTexture(Tex, Picture); glass.SetPropertyBlock(block); if (!On) return;
+        var p = PlayerBody.I; var e = transform.InverseTransformPoint(p.head.position); On = Always || e.z > .06f && e.z < 4.5f && Mathf.Abs(e.x) < 3.5f && Vector3.Dot(p.head.forward, (transform.position - p.head.position).normalized) > .25f; cam.enabled = twin.enabled = On; block.SetFloat(Lit, On ? 1 : 0); block.SetTexture(Tex, Picture); glass.SetPropertyBlock(block); if (!On) return;
         twin.sharedMaterial = p.skin.sharedMaterial; for (int k = 0; k < 7; k++) twin.SetBlendShapeWeight(k, p.skin.GetBlendShapeWeight(k)); p.skin.GetPropertyBlock(wounds); twin.SetPropertyBlock(wounds); Aim(e);
     }
     /// <summary>Lines the picture up with the edges of the glass, seen from the reflected eye.</summary>

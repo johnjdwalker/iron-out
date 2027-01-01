@@ -3,7 +3,7 @@ using UnityEngine;
 /// <summary>The revolver's cylinder. Every chamber is empty, loaded or fired. You load one round at a time, and a spin decides which one comes up.</summary>
 public partial class Reload
 {
-    public int[] cham; public int at; float turn, goal, spinFrom, spinTime = -1, spinLong = 1, openFor, said; int ticked; Transform[] brass; string news = ""; public enum Turn { None, You, Him } public Turn who; public bool Spinning => spinTime >= 0; float Step => 360f / cham.Length;
+    public static float Game = -99; public static bool Playing => Time.time - Game < .5f; public int[] cham; public int at; float turn, goal, spinFrom, spinTime = -1, spinLong = 1, openFor, said; int ticked; Transform[] brass; string news = ""; public enum Turn { None, You, Him } public Turn who; public bool Spinning => spinTime >= 0; float Step => 360f / cham.Length;
     public int Live { get { int n = 0; foreach (int c in cham) if (c == 1) n++; return n; } }
     Vector3 Cup(int i) { float a = i * Step * Mathf.Deg2Rad, r = D.name == "SnubRevolver" ? .0112f : .0125f; return new Vector3(Mathf.Cos(a) * r, Mathf.Sin(a) * r, Box(bolt.GetComponent<BuildPart>()).min.z + .0160f); }
     void BeginCylinder()
@@ -23,7 +23,7 @@ public partial class Reload
     }
     void TickCylinder(Hand h, Hand f, float dt)
     {
-        g.rounds = Live; openFor = Open ? openFor + dt : 0; said -= dt; if (said < 0) news = "";
+        if (who != Turn.None) Game = Time.time; g.rounds = Live; openFor = Open ? openFor + dt : 0; said -= dt; if (said < 0) news = "";
         if (h.BDown) Spin(h, .7f); var c = transform.TransformPoint(bolt.localPosition); if (!f.held && !f.dummy && (f.Fingers - c).magnitude < .085f) { var v = f.Velocity - h.Velocity; v -= transform.forward * Vector3.Dot(v, transform.forward); if (v.magnitude > .6f) Spin(h, Mathf.InverseLerp(.6f, 2.5f, v.magnitude)); }   // brush it with your other hand
         if (openFor > .5f && Mathf.Abs(Vector3.Dot(h.Spin, transform.forward)) > 8) Shut(h);   // a flick of the wrist
     }
@@ -58,5 +58,4 @@ public partial class GoreDummy
 {
     /// <summary>He lost at roulette: one through the head, at no distance at all.</summary>
     public void Lose() { hp = 0; drain = 0; Die(); Changed?.Invoke(); }
-    public void Chatter(string what) { }
 }
