@@ -19,9 +19,9 @@ If that doesn't work, use a computer: plug the headset in with a USB-C data cabl
 
 ## What you can build
 
-- **Hero gear:** star shield, thunder hammer, axe, two powered suits, web blaster, gem gauntlet, hero bow, steel claws, jungle spear, star scepter, star blaster, titan sword, shock baton and orb bomb.
-- **Guns:** 21 of them, from pistols and a revolver to a sniper, a minigun and a grenade launcher. Most go together from 3 to 5 parts, and many take a suppressor, red dot, foregrip or flashlight.
-- **Blades and clubs:** knife, katana and spiked bat.
+- **Hero gear:** star shield, thunder hammer, axe, four powered suits, web blaster, gem gauntlet, hero bow, steel claws, jungle spear, star scepter, star blaster, titan sword, shock baton and orb bomb.
+- **Guns:** 34 of them, from pocket pistols and revolvers to a sniper, a minigun and a grenade launcher. Most go together from 3 to 5 parts, and many take a suppressor, red dot, foregrip or flashlight.
+- **Blades and clubs:** knives, a katana, a machete, a cleaver, axes, a spear, a spiked bat, a mace, a pickaxe, a sledgehammer and more. Blades are dull until you sharpen them on the grinder.
 
 ## Playing
 
@@ -31,7 +31,9 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | --- | --- |
 | Pick things up | Grip |
 | Shoot, weld, wire, spray | Trigger |
-| Reload | A / X while holding a gun |
+| Drop the magazine, or open a revolver or break-open gun | A with the gun in your right hand, X in your left |
+| Load a gun | Take ammo off your belt with the other hand (grip) and push it into the gun |
+| Pull the slide or handle back | Grip it with the other hand, pull back, let go |
 | Gun flashlight | B / Y |
 | Turn | Right stick |
 | Web blaster | Hold the trigger: loose things come to you, walls pull you |
@@ -42,11 +44,19 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | Pull out the dummy's eye | Grip with your fingers on it, and pull |
 | Skip to the next kind of build | NEXT KIND button |
 | Call back a thrown shield, hammer, axe or spear | Empty hand: hold grip + trigger |
-| Suit, right hand beam | Right grip + A |
+| Suit, right hand beam | Right grip + A, with your hand up like "stop" |
 | Suit, left hand beam | Left grip + X |
 | Suit, chest beam | Both grips + A |
+| Settings menu | Y with nothing in your left hand. Turn HURT MYSELF on to let blades work on you |
+| Clear up everything lying around | Red DESPAWN button |
+| Change the dummy | NORMAL, FROZEN and FIGHTER buttons beside it |
+| Saw through an arm | Drag a sharp blade back and forth. It cracks halfway, hangs, then comes off |
 
-The board by the platform tells you each step: take the part from the shelf, heat it in the forge, hammer it on the anvil, put it on the blue hologram, weld, wire, then press POWER UP. Blades get sharpened on the grinder.
+Reloading depends on the gun. Magazine guns need a new magazine and then the slide or handle pulled back. Pump shotguns, the lever rifle and the grenade launcher take one at a time. Revolvers, double barrels and bolt guns open with A and fill in one push. Energy gadgets charge up again with A.
+
+The red suit grows a lost arm back in layers: bone, DNA, muscle, skin, fur, then the skin of the hand. The cat suit has claws and a pulse. There is a mirror to see yourself in.
+
+The board by the platform tells you each step: take the part from the shelf, heat it in the forge, hammer it on the anvil or squash it in the pressing machine, put it on the blue hologram, weld, wire, then press POWER UP. The star shield flies back by itself, and lets go after two seconds unless you squeeze. Blades get sharpened on the grinder.
 
 ## Opening it
 
