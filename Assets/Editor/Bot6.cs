@@ -63,6 +63,17 @@ public static partial class Bot
             yield return Reach(R, p + Vector3.up * .2f, r, .3f); yield return Reach(R, p, r, .2f); if (d.name == "Machete") Pic("y_grind", c + fr * .9f + Vector3.up * .5f, c, 50, 1000, 900); for (int k = 0; k < 72 * 7 && w.sharp < 1; k++) yield return null; if (w.sharp < 1) { Debug.Log($"[Iron] {d.name}: hand {(R.Palm - p).magnitude:0.00} from where it should be, held {(bool)R.held}, angle {Quaternion.Angle(R.Rot, r):0}, player {P.transform.position}, wheel {c}"); Pic("y_grind_" + d.name, c + fr * 1.1f + Vector3.up * .5f + Vector3.right * .5f, c, 55, 900, 900); } Check(w.sharp >= 1, $"{d.name} gets razor sharp on the grinder ({w.sharp:0.00})"); yield return Reach(R, p + Vector3.up * .3f, r, .2f); R.grip = 0; yield return Wait(.1f); S.Despawn();
         }
     }
+    /// <summary>The video: the beam leaves the palm, both hands, from the side, over the shoulder, and once slowly.</summary>
+    static IEnumerator BeamFilm()
+    {
+        foreach (var old in System.IO.Directory.GetFiles("Shots", "film_*.png")) System.IO.File.Delete(old); filmed = 0; yield return NewDummy(); yield return Dress("Suit"); var f = DummyStand.I.transform.forward; var t = Chest(); var a = t + f * 2.1f; a.y = 0; Go(a, t); LookAt(t); yield return Wait(.3f); var rt = P.transform.right; float hp = D.hp;
+        IEnumerator Up(Hand h) { yield return Reach(h, P.head.position - f * .46f + rt * (h.right ? .2f : -.2f) + Vector3.down * .15f, Quaternion.LookRotation(Vector3.up, f) * Quaternion.Inverse(h.Roll), .35f); h.grip = 1; yield return Wait(.35f); }
+        IEnumerator Shoot(Hand h, float after) { h.buttonA = true; yield return Wait(.05f); h.buttonA = false; yield return Wait(after); }
+        IEnumerator Slow(Hand h) { Time.timeScale = .12f; yield return Shoot(h, 1.7f); Time.timeScale = 1; yield return Wait(.35f); }   // the whole beam, eight times slower
+        filming = () => (R.Palm + rt * 1.35f - f * .75f + Vector3.up * .25f, R.Palm - f * .75f - Vector3.up * .05f); yield return Up(R); yield return Shoot(R, .6f); yield return Slow(R);
+        filming = () => (R.Palm + rt * .42f - f * .38f + Vector3.up * .08f, R.Palm - f * .05f); yield return Wait(.3f); yield return Slow(R);
+        filming = () => (P.head.position + f * .55f + rt * .35f + Vector3.up * .22f, t + f * .5f); yield return Shoot(R, .5f); yield return Slow(R); R.grip = 0; yield return Up(L); yield return Shoot(L, .5f); yield return Slow(L); filming = null; Debug.Log($"[Iron] filmed {filmed} frames, {hp:0} to {D.hp:0} hp"); R.grip = L.grip = 0; yield return Wait(.2f); P.TakeOff(); S.Despawn();
+    }
     /// <summary>The video: the arm grows back in the red suit, layer by layer.</summary>
     static IEnumerator RegrowFilm()
     {
