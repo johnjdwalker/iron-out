@@ -36,6 +36,13 @@ public static class Slicer
         }
         low = a.Make(m.name); high = b.Make(m.name);
     }
+    /// <summary>Cuts for good. Bone stands out a little from the flesh on both ends.</summary>
+    public static void Split(Mesh m, Vector3 p, Vector3 n, bool bone, out Mesh low, out Mesh high) { if (!bone) { Cut(m, p, n, false, out low, out high); return; } Cut(m, p + n * .005f, n, true, out low, out var x); if (x) Object.Destroy(x); Cut(m, p - n * .005f, n, true, out x, out high); if (x) Object.Destroy(x); }
+    /// <summary>Only the two cut faces, a little apart: what you see when you look into a cut that is not through yet.</summary>
+    public static Mesh Faces(Mesh m, Vector3 p, Vector3 normal, float gap)
+    {
+        Cut(m, p, normal, false, out var low, out var high); var o = new Half(); foreach (var (h, side) in new[] { (low, -1f), (high, 1f) }) { if (!h) continue; var v = h.vertices; var n = h.normals; var c = h.colors; var r = new List<Vector3>(); h.GetUVs(1, r); var t = h.triangles; for (int i = 0; i < t.Length; i += 3) { bool lid = true; for (int k = 0; k < 3; k++) lid &= Mathf.Abs(Vector3.Dot(v[t[i + k]] - p, normal)) < 2e-5f && Vector3.Dot(n[t[i + k]], normal) * side < -.99f; if (lid) for (int k = 0; k < 3; k++) { int q = t[i + k]; o.t.Add(o.Add(v[q] + normal * (side * gap), n[q], r[q] + normal * (side * .03f), c[q])); } } Object.Destroy(h); } return o.Make("Cut faces");
+    }
     /// <summary>The middle and the thickness of a limb at one place.</summary>
     public static void Girth(Mesh m, Vector3 p, Vector3 axis, out Vector3 middle, out float radius)
     {

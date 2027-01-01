@@ -26,6 +26,7 @@ Shader "Iron/Flesh"
         float4 _Wounds[MAXW];   // rest position, radius
         float4 _WoundKind[MAXW]; // x: depth 0..1, y: bruise only
         float _WoundCount;
+        float4 _CutAt[4], _CutDown[4], _CutAxis[4]; float _CutCount, _Near; static float nearest;   // saw cuts: start and half width, direction and depth, along the limb and how far it reaches sideways
         struct Attributes { float4 pos : POSITION; float3 n : NORMAL; float4 col : COLOR; float3 rest : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct Varyings { float4 cs : SV_POSITION; float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float3 rest : TEXCOORD2; float4 col : COLOR; float fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
         Varyings Vert(Attributes v)
@@ -36,16 +37,24 @@ Shader "Iron/Flesh"
         // x: how far inside an open wound (negative is outside), y: blood around it, z: bruise
         float3 Wounds(float3 p, float n)
         {
-            float3 r = float3(-1, 0, 0);
+            float3 r = float3(-1, 0, 0); nearest = -1;
             [loop] for (int i = 0; i < (int)_WoundCount; i++)
             {
                 float3 q = p - _Wounds[i].xyz; float d = length(q), R = _Wounds[i].w; float4 k = _WoundKind[i]; float through = k.w > 1.5, dark = k.w; k.w = k.y > .5 || through ? 0 : k.w;   // through: the ribs are broken and an organ shows
                 float open = k.y > .5 ? -1 : (_Layer > .5 && _Layer < 2.5 ? R * (k.x * 1.25 - .55) : R) - d + (n - .5) * R * (_Layer > .5 && _Layer < 1.5 ? .7 - .6 * k.w : .7);
                 if (_Bone > .5) open = through > .5 ? R * 1.05 - d + (n - .5) * R * .5 : -1;
-                r.x = max(r.x, open);
+                r.x = max(r.x, open); if (k.y < .5) nearest = max(nearest, R * 1.4 - d);
                 float run = length(float3(q.x, q.y > 0 ? q.y : q.y * .38, q.z)); // blood runs downwards
                 r.y = max(r.y, saturate((R * 1.9 - run + (n - .5) * R * 2.2) / (R * .45)) * (k.y > .5 ? k.z : 1) * (_Layer > .5 && _Layer < 1.5 && d < R ? 1 - .8 * k.w : 1));   // an opened cheek shows clean muscle
                 r.z = max(r.z, saturate(1 - d / (R * 2.6)) * (k.y > .5 && dark > 0 ? dark : 1));
+            }
+            [loop] for (int j = 0; j < (int)_CutCount; j++)
+            {
+                float T = _CutAt[j].w; if (T <= 0) continue; float3 q = p - _CutAt[j].xyz; float dd = dot(q, _CutDown[j].xyz), D = _CutDown[j].w, a = abs(dot(q, _CutAxis[j].xyz)); float3 side = q - _CutDown[j].xyz * dd - _CutAxis[j].xyz * dot(q, _CutAxis[j].xyz); float far = length(side) - _CutAxis[j].w;
+                float wide = _Bone > .5 ? T * .45 : _Layer > .5 && _Layer < 1.5 ? T * .75 : T * (.75 + .9 * saturate(1 - dd / max(D, .001)));
+                float open = min(min(wide * (.8 + .4 * n) - a, D - dd), -far); r.x = max(r.x, open);
+                float off = length(float3(max(a - wide, 0), max(dd - D, 0), max(far, 0))); float drip = dot(q, float3(0, -1, 0)) > 0 ? .5 : 1;
+                nearest = max(nearest, .022 - off); r.y = max(r.y, saturate((.017 - off * drip + (n - .5) * .02) / .006)); r.z = max(r.z, .6 * saturate(1 - off / .045));
             }
             return r;
         }
@@ -66,7 +75,7 @@ Shader "Iron/Flesh"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float fine = Noise3(i.rest * _BumpScale), n = Noise3(i.rest * 85) * .65 + fine * .35;
-                float3 w = Wounds(i.rest, n); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-w.x);
+                float3 w = Wounds(i.rest, n); if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-w.x);
                 float3 c = i.col.rgb * _BaseColor.rgb; float s = _Smooth;
                 bool hide = _Layer < .5 || _Layer > 2.5; float fur = hide ? saturate(i.col.a * 2 - 1) : 0;
                 if (hide)
@@ -106,7 +115,7 @@ Shader "Iron/Flesh"
             #pragma vertex Vert
             #pragma fragment FragD
             #pragma multi_compile_instancing
-            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-Wounds(i.rest, n).x); return i.cs.z; }
+            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; float x = Wounds(i.rest, n).x; if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-x); return i.cs.z; }
             ENDHLSL
         }
     }

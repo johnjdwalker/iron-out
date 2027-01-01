@@ -111,7 +111,7 @@ public partial class GoreDummy : MonoBehaviour
     }
     void Push()
     {
-        block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", woundCount); skin.SetPropertyBlock(block); flesh.SetPropertyBlock(block); foreach (var p in parts) { if (p.piece) p.piece.SetPropertyBlock(block); foreach (var x in p.bones) if (x) x.SetPropertyBlock(block); } openHead.SetPropertyBlock(block); foreach (var x in chin) if (x) x.SetPropertyBlock(block); halfR[0].SetPropertyBlock(block); halfL[0].SetPropertyBlock(block); foreach (var x in extra) if (x) x.SetPropertyBlock(block);
+        block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", woundCount); saws.Push(block); foreach (var g in Saw.Grooves) if (g.d == this && g.faces) g.faces.GetComponent<MeshRenderer>().SetPropertyBlock(block); skin.SetPropertyBlock(block); flesh.SetPropertyBlock(block); foreach (var p in parts) { if (p.piece) p.piece.SetPropertyBlock(block); foreach (var x in p.bones) if (x) x.SetPropertyBlock(block); } openHead.SetPropertyBlock(block); foreach (var x in chin) if (x) x.SetPropertyBlock(block); halfR[0].SetPropertyBlock(block); halfL[0].SetPropertyBlock(block); foreach (var x in extra) if (x) x.SetPropertyBlock(block);
     }
     /// <summary>Parts that were torn stop bending and show their cut ends instead.</summary>
     void Redraw()
