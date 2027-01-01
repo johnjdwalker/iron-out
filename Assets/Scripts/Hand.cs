@@ -22,12 +22,14 @@ public class Hand : MonoBehaviour
         if (tracked && !bot) transform.rotation = tracked.rotation;
         if (!bot) { grip = aGrip.ReadValue<float>(); trigger = aTrigger.ReadValue<float>(); buttonA = aA.IsPressed(); buttonB = aB.IsPressed(); stick = aStick.ReadValue<Vector2>(); }
         bool t = trigger > .55f; TriggerDown = t && !trig; trig = t; ADown = buttonA && !aWas; aWas = buttonA;
-        float dt = Mathf.Max(Time.deltaTime, .001f); vs[vi++ % 5] = (transform.position - last) / dt; last = transform.position; var s = Vector3.zero; foreach (var v in vs) s += v; Velocity = s / 5; (transform.rotation * Quaternion.Inverse(lastR)).ToAngleAxis(out float a, out var ax); lastR = transform.rotation; if (a > 180) a -= 360; if (!float.IsInfinity(ax.x)) Spin = Vector3.Lerp(Spin, Vector3.ClampMagnitude(ax * a * Mathf.Deg2Rad / dt, 25), .4f);
+        float dt = Mathf.Max(Time.deltaTime, .001f); if ((transform.position - last).sqrMagnitude > .09f) { last = transform.position; System.Array.Clear(vs, 0, 5); } vs[vi++ % 5] = (transform.position - last) / dt; last = transform.position; var s = Vector3.zero; foreach (var v in vs) s += v; Velocity = s / 5; (transform.rotation * Quaternion.Inverse(lastR)).ToAngleAxis(out float a, out var ax); lastR = transform.rotation; if (a > 180) a -= 360; if (!float.IsInfinity(ax.x)) Spin = Vector3.Lerp(Spin, Vector3.ClampMagnitude(ax * a * Mathf.Deg2Rad / dt, 25), .4f);
         bool g = was ? grip > .35f : grip > .6f; if (g && !was) Close(); if (!g && was) Open(); was = g;
         if (g && trig && !held && !dummy) { callTime += Time.deltaTime; if (callTime > .25f) { callTime = -1; Weapon.Recall(this); } } else callTime = 0;
     }
+    public Vector3 Fingers => transform.TransformPoint(palm + new Vector3(0, -.005f, .085f)); [System.NonSerialized] public GoreDummy eyeOf; int eye;
     void Close()
     {
+        var victim = DummyStand.I ? DummyStand.I.dummy : null; if (victim && (eye = victim.EyeNear(Fingers, .075f)) >= 0) { eyeOf = victim; Buzz(.5f, .05f); Sfx.Play(Snd.Squish, Fingers, .5f, 1.4f); return; }
         int n = Physics.OverlapSphereNonAlloc(Palm, .11f, hits, LayerMask.GetMask("Grab", "Dummy"), QueryTriggerInteraction.Ignore); Grab best = null; float bd = 9; GoreDummy bodyHit = null; int part = -1; float pd = 9; Vector3 at = default;
         for (int k = 0; k < n; k++)
         {
@@ -39,9 +41,20 @@ public class Hand : MonoBehaviour
     float Wide() => Mathf.Abs(Vector3.Dot(Palm - other.Palm, dummy.parts[GoreDummy.Chest].rb.transform.right));
     static bool Side(int p) => p <= 3 || p == 6;
     void Open() { if (held) held.Drop(this); Free(); }
-    void Free() { if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
+    void LateUpdate() { if (eyeOf) { eyeOf.HoldEye(eye, Fingers, Rot); if (eyeOf.Nerve(eye)) Buzz(.25f, .02f); } }
+    void Free() { if (eyeOf) eyeOf.DropEye(eye, Velocity); eyeOf = null; if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
+    float punchAgain; public float Punched { get; private set; }
+    /// <summary>A fast empty hand is a punch. It counts once, then the hand has to slow down or pull back.</summary>
+    void Punch()
+    {
+        if (held || dummy || eyeOf || Time.time < punchAgain) return; float v = Velocity.magnitude; if (v < 1.5f) return; int n = Physics.OverlapSphereNonAlloc(Palm + transform.forward * .05f, .075f, hits, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore); GoreDummy who = null; Collider on = null; float bd = 9; var me = Palm; Vector3 at = default;
+        for (int k = 0; k < n; k++) { var b = hits[k].GetComponentInParent<GoreDummy>(); if (!b) continue; var p = hits[k].ClosestPoint(me); float d = (p - me).magnitude; if (d < bd) { bd = d; who = b; on = hits[k]; at = p; } }
+        if (!who || Vector3.Dot(Velocity, on.bounds.center - me) < 0) return; var dir = Velocity / v; if (bd < .01f && on.Raycast(new Ray(me - dir * .4f, dir), out var h, .6f)) at = h.point; punchAgain = Time.time + .22f; Punched = Mathf.Clamp(v * 2.4f, 3.5f, 12) * (PlayerBody.I && PlayerBody.I.suit ? 1.6f : 1);
+        who.Hit(who.PartOf(on), at, dir, Punched, Mathf.Min(v * 3.2f, 22), Harm.Fist); Sfx.Play(Snd.Tap, at, .9f, .6f); Buzz(Mathf.Clamp01(.3f + v / 7), .07f);
+    }
     void FixedUpdate()
     {
+        Punch();
         if (!dummy) return; var rb = dummy.parts[dummyPart].rb; var w = rb.transform.TransformPoint(dummyAt); var d = Palm - w; if (right && other.dummy == dummy && Side(dummyPart) && Side(other.dummyPart) && !(dummyPart == GoreDummy.Pelvis ^ other.dummyPart == GoreDummy.Pelvis) && Wide() - apart > .30f) { dummy.Split(Vector3.zero); Free(); other.Free(); Buzz(1, .3f); other.Buzz(1, .3f); return; }   // both hands pulling sideways rips him down the middle
         if (d.magnitude > .7f) { Free(); return; }
         rb.AddForceAtPosition(Vector3.ClampMagnitude(d * 9000 - rb.GetPointVelocity(w) * 240, 2600), w); if (d.magnitude > .05f) Buzz(Mathf.Clamp01(d.magnitude * 3), .02f);

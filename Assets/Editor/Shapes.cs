@@ -37,7 +37,7 @@ public static class Shapes
         var v = m.vertices; var n = m.normals; var d = new Vector3[v.Length]; for (int i = 0; i < v.Length; i++)
         {
             float side = v[i].x < 0 ? -1 : 1; var p = new Vector3(v[i].x * side, v[i].y, v[i].z); Vector3 Off(Vector3 a, Vector3 b) { var ab = b - a; return p - a - ab * Mathf.Clamp01(Vector3.Dot(p - a, ab) / ab.sqrMagnitude); }
-            var up = Off(SH, EL); var lo = Off(EL, WR); var o = up.magnitude < lo.magnitude ? up : lo; float arm = Smooth(.20f, .26f, p.x) * Smooth(0, .05f, Vector3.Dot(p - WR, (EL - WR).normalized)); var q = o * (-.48f * arm); q.x *= side; d[i] = q - n[i] * (Mathf.Lerp(.024f, 0, arm) * (p.x > .25f && p.y < .2f ? .30f : 1));
+            var up = Off(SH, EL); var lo = Off(new Vector3(.340f, .51f, -.018f), new Vector3(.341f, .17f, 0)); var o = up.magnitude < lo.magnitude ? up : lo; float arm = Smooth(.20f, p.y < .5f ? .235f : .26f, p.x) * Smooth(0, .05f, Vector3.Dot(p - WR, (EL - WR).normalized)); var q = o * (-(.52f + .24f * Mathf.Exp(-(p.y - .50f) * (p.y - .50f) / .0049f)) * arm); q += new Vector3(-p.x, 0, -p.z) * (.21f * (1 - arm) * (1 - Smooth(.56f, .66f, p.y)) * (1 - Smooth(.24f, .28f, p.x))); q.x *= side; d[i] = q - n[i] * (Mathf.Lerp(.024f, 0, arm) * (p.x > .25f && p.y < .2f ? .30f : 1));
         }
         m.AddBlendShapeFrame("Slim", 100, d, null, null);
     }
@@ -46,6 +46,12 @@ public static class Shapes
     {
         float f = side == "L" ? -1 : 1; var v = m.vertices; var w = new BoneWeight[v.Length]; var ax = (EL - WR).normalized; for (int i = 0; i < v.Length; i++) { var q = new Vector3(v[i].x * f, v[i].y, v[i].z) - WR; float a = Smooth(-.005f, .05f, Vector3.Dot(q, ax)) * (1 - Smooth(.035f, .085f, Vector3.Dot(q, DN))); w[i] = new BoneWeight { boneIndex0 = 0, weight0 = 1 - a, boneIndex1 = 1, weight1 = a }; }
         m.boneWeights = w; m.bindposes = new[] { Matrix4x4.Translate(-new Vector3(WR.x * f, WR.y, WR.z)), Matrix4x4.Translate(-new Vector3(EL.x * f, EL.y, EL.z)) };
+    }
+    /// <summary>Upper and lower arm plates share one bend at the elbow, so they stay joined.</summary>
+    public static void SkinElbow(Mesh m, string side)
+    {
+        float f = side == "L" ? -1 : 1; var v = m.vertices; var w = new BoneWeight[v.Length]; var ax = ((SH - EL).normalized - (WR - EL).normalized).normalized; for (int i = 0; i < v.Length; i++) { float a = Smooth(-.075f, .075f, Vector3.Dot(new Vector3(v[i].x * f, v[i].y, v[i].z) - EL, ax)); w[i] = new BoneWeight { boneIndex0 = 0, weight0 = a, boneIndex1 = 1, weight1 = 1 - a }; }
+        m.boneWeights = w; m.bindposes = new[] { Matrix4x4.Translate(-new Vector3(SH.x * f, SH.y, SH.z)), Matrix4x4.Translate(-new Vector3(EL.x * f, EL.y, EL.z)) };
     }
     /// <summary>A broken nose, pushed to one side and flattened.</summary>
     public static void AddNose(Mesh m)

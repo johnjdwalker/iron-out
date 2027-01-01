@@ -1,6 +1,6 @@
 using UnityEngine;
 
-public enum Act { NextBuild, LastBuild, Turn, PowerUp, AutoBuild, Color1Next, Color1Last, Color2Next, Color2Last, PaintAll, NewDummy, Wear, ResetScore }
+public enum Act { NextBuild, LastBuild, Turn, PowerUp, AutoBuild, Color1Next, Color1Last, Color2Next, Color2Last, PaintAll, NewDummy, Wear, ResetScore, NextKind }
 /// <summary>A button you press with your hand.</summary>
 public class PushButton : MonoBehaviour
 {
@@ -14,6 +14,6 @@ public class PushButton : MonoBehaviour
     public void Press()
     {
         Sfx.Play(Snd.Click, transform.position); var s = Shop.I;
-        switch (act) { case Act.NextBuild: s.Next(1); break; case Act.LastBuild: s.Next(-1); break; case Act.Turn: s.Turn(); break; case Act.PowerUp: s.PowerUp(); break; case Act.AutoBuild: s.AutoBuild(); break; case Act.Color1Next: s.Color1(1); break; case Act.Color1Last: s.Color1(-1); break; case Act.Color2Next: s.Color2(1); break; case Act.Color2Last: s.Color2(-1); break; case Act.PaintAll: s.PaintAll(); break; case Act.NewDummy: DummyStand.I.Respawn(); break; case Act.Wear: s.suitStand.Wear(); break; case Act.ResetScore: Breakable.Score = 0; Breakable.Add(0); break; }
+        switch (act) { case Act.NextBuild: s.Next(1); break; case Act.LastBuild: s.Next(-1); break; case Act.Turn: s.Turn(); break; case Act.NextKind: s.NextKind(); break; case Act.PowerUp: s.PowerUp(); break; case Act.AutoBuild: s.AutoBuild(); break; case Act.Color1Next: s.Color1(1); break; case Act.Color1Last: s.Color1(-1); break; case Act.Color2Next: s.Color2(1); break; case Act.Color2Last: s.Color2(-1); break; case Act.PaintAll: s.PaintAll(); break; case Act.NewDummy: DummyStand.I.Respawn(); break; case Act.Wear: s.suitStand.Wear(); break; case Act.ResetScore: Breakable.Score = 0; Breakable.Add(0); break; }
     }
 }

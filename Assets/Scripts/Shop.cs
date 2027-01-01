@@ -13,6 +13,7 @@ public class Shop : MonoBehaviour
     void Start() { holo = Resources.Load<Material>("Hologram"); glowM = Resources.Load<Material>("Glow"); wireM = Resources.Load<Material>("Wire"); beadM = Resources.Load<Material>("Bead"); Load(index); Swatches(); }
     public void Say(string s) { note = s; noteLeft = 4; }
     public void Next(int d) { Load((index + d + ItemDef.All.Length) % ItemDef.All.Length); }
+    public void NextKind() { foreach (var n in ItemDef.Kinds) { int k = ItemDef.Find(n); if (k > index) { Load(k); return; } } Load(0); }
     public void Turn() { rig.Rotate(0, 45, 0); Sfx.Play(Snd.Click, rig.position); }
 
     public void Load(int k)
