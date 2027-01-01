@@ -10,10 +10,13 @@ public class Meat : MonoBehaviour
     public static Meat New(string name, Vector3 at, Quaternion rot)
     {
         var g = new GameObject(name) { layer = LayerMask.NameToLayer("Grab") }; g.transform.SetPositionAndRotation(at, rot); var m = g.AddComponent<Meat>(); m.block = new MaterialPropertyBlock(); m.rb = g.AddComponent<Rigidbody>(); m.grab = g.AddComponent<Grab>(); m.grab.rb = m.rb; m.rb.maxDepenetrationVelocity = 1.2f; m.rb.angularDamping = .6f; All.Add(m);
-        for (int k = 0; All.Count > Most && k < All.Count - 1;) if (All[k].grab.Held || All[k].Hangs) k++; else { var old = All[k]; All.RemoveAt(k); Destroy(old.gameObject); } return m;
+        for (int k = 0; All.Count > Most && k < All.Count - 1;) if (All[k].grab.Held || All[k].Hangs) k++; else { var old = All[k]; All.RemoveAt(k); old.End(); } return m;
     }
     void OnDestroy() { All.Remove(this); Saw.Grooves.RemoveAll(x => ReferenceEquals(x.meat, this)); }
-    public static void Clear() { foreach (var m in All.ToArray()) if (m && !m.grab.Held && !m.Hangs) { All.Remove(m); Destroy(m.gameObject); } }
+    public static void Clear() { foreach (var m in All.ToArray()) if (m && !m.grab.Held && !m.Hangs) { All.Remove(m); m.End(); } }
+    /// <summary>It goes away. The dummy gets the joints of his arm back first, because he still counts them as his.</summary>
+    void End() { if (owner) foreach (var r in GetComponentsInChildren<Rigidbody>()) if (r != rb) { r.transform.SetParent(owner.transform, true); owner.Dry(r); } Destroy(gameObject); }
+    public GoreDummy owner;
     public Seg Add(int part, Vector3 at, Quaternion rot, float lo, float hi) { var t = new GameObject("Part " + part) { layer = gameObject.layer }.transform; t.SetPositionAndRotation(at, rot); t.SetParent(transform, true); var s = new Seg { t = t, part = part, lo = lo, hi = hi }; segs.Add(s); return s; }
     public MeshRenderer Put(Seg s, Mesh mesh, Material mat, Vector3 at, Quaternion rot, bool flesh) { var z = Piece(mesh, mat, at, rot, s.t, flesh, gameObject.layer); z.SetPropertyBlock(block); return z; }
     public static MeshRenderer Piece(Mesh mesh, Material mat, Vector3 at, Quaternion rot, Transform on, bool flesh, int layer) { var e = new GameObject(flesh ? "Flesh" : "Bone") { layer = layer }; e.transform.SetPositionAndRotation(at, rot); e.transform.SetParent(on, true); e.AddComponent<MeshFilter>().sharedMesh = mesh; var z = e.AddComponent<MeshRenderer>(); z.sharedMaterial = mat; return z; }
@@ -54,11 +57,13 @@ public partial class GoreDummy
 {
     readonly bool[] taken = new bool[9]; readonly Groove[] capOn = new Groove[9]; /// <summary>The first part of the loose arm this belongs to, or -1 while it is still on his body.</summary>
     int LooseFrom(int k) { int b = k < 6 ? 3 : 6, s = k; while (s > b && !parts[s].cut) s--; return parts[s].cut ? s : -1; }
+    /// <summary>Nothing drips from a part that is gone.</summary>
+    public void Dry(Rigidbody r) { bleeds.RemoveAll(b => parts[b.part].rb == r); }
     public bool Loose(int k) { int s = LooseFrom(k); return s >= 0 && !parts[s].rb.GetComponent<HangingArm>(); } public bool Taken(int k) => taken[k];
     /// <summary>An arm that came off him becomes something you can cut up.</summary>
     public Meat Loosen(int k)
     {
-        int s = LooseFrom(k); if (s < 0 || taken[s]) return null; int e = s, b = k < 6 ? 3 : 6; while (e < b + 2 && !parts[e + 1].cut) e++; var rb = parts[s].rb; var m = Meat.New("His arm", rb.worldCenterOfMass, rb.rotation); litter.Add(m.gameObject); m.Sores(wounds, kinds, ends, woundCount);
+        int s = LooseFrom(k); if (s < 0 || taken[s]) return null; int e = s, b = k < 6 ? 3 : 6; while (e < b + 2 && !parts[e + 1].cut) e++; var rb = parts[s].rb; var m = Meat.New("His arm", rb.worldCenterOfMass, rb.rotation); litter.Add(m.gameObject); m.owner = this; m.Sores(wounds, kinds, ends, woundCount);
         if (capOn[s] != null)
         {
             var g = capOn[s]; var pf = DummyStand.I.prefab.parts[s - 1]; var off = pf.rb.transform.InverseTransformPoint(pf.piece.transform.position); Meat.Seg q = null; var all = new List<Transform>(); foreach (Transform c in rb.transform) if (c.name.StartsWith("Sawn ")) all.Add(c); foreach (var c in all) if (c.name == "Sawn " + pf.piece.name) q = m.Add(s - 1, c.position - c.rotation * off, c.rotation, g.u, 1);

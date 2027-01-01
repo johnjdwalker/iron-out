@@ -35,7 +35,7 @@ public class Hand : MonoBehaviour
     {
         var gun = other.held ? other.held.GetComponent<Gun>() : null; if (gun && gun.re && gun.re.Take(this)) return; if (AmmoBelt.I && AmmoBelt.I.Give(this)) return;
         var victim = DummyStand.I ? DummyStand.I.dummy : null; if (victim && (eye = victim.EyeNear(Fingers, .075f)) >= 0) { eyeOf = victim; Buzz(.5f, .05f); Sfx.Play(Snd.Squish, Fingers, .5f, 1.4f); return; }
-        int o = victim ? victim.OrganNear(Vector3.Lerp(Palm, Fingers, .35f), .105f) : -1; if (o >= 0) { victim.TakeOrgan(o).Take(this); Buzz(.7f, .08f); return; }
+        int o = victim ? victim.OrganNear(Vector3.Lerp(Palm, Fingers, .35f), other.dummy == victim ? .05f : .075f) : -1; if (o >= 0) { victim.TakeOrgan(o).Take(this); Buzz(.7f, .08f); return; }
         int n = Physics.OverlapSphereNonAlloc(Palm, .11f, hits, LayerMask.GetMask("Grab", "Dummy"), QueryTriggerInteraction.Ignore); Grab best = null; float bd = 9; GoreDummy bodyHit = null; int part = -1; float pd = 9; Vector3 at = default;
         for (int k = 0; k < n; k++)
         {
