@@ -27,6 +27,12 @@ Shader "Iron/Flesh"
         float4 _WoundKind[MAXW]; // x: depth 0..1, y: bruise only
         float _WoundCount;
         float4 _CutAt[4], _CutDown[4], _CutAxis[4]; float _CutCount, _Near; static float nearest;   // saw cuts: start and half width, direction and depth, along the limb and how far it reaches sideways
+        float4 _Grow;   // an arm growing back: which side (0 is off), where it starts, how far this layer is, how far the fur is
+        float Along(float3 r) { return .885 - r.y + (r.y < .14 ? .9 * max(0, r.z + .01) : 0); }
+        float Grown(float3 r, float n)   // what is left before the edge of the layer, negative where there is nothing yet
+        {
+            float x = r.x * _Grow.x, mid = r.y > .52 ? lerp(.35, .238, saturate((r.y - .52) / .365)) : .347, t = Along(r); return min(min(x - mid + (r.y > .52 ? .085 : .12), t - _Grow.y), _Grow.z + (n - .5) * .035 - t);
+        }
         struct Attributes { float4 pos : POSITION; float3 n : NORMAL; float4 col : COLOR; float3 rest : TEXCOORD1; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct Varyings { float4 cs : SV_POSITION; float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float3 rest : TEXCOORD2; float4 col : COLOR; float fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
         Varyings Vert(Attributes v)
@@ -76,6 +82,7 @@ Shader "Iron/Flesh"
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float fine = Noise3(i.rest * _BumpScale), n = Noise3(i.rest * 85) * .65 + fine * .35;
                 float3 w = Wounds(i.rest, n); if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-w.x);
+                float wet = 0; if (_Grow.x != 0) { float left = Grown(i.rest, n); clip(left); wet = saturate(1 - (_Grow.z - Along(i.rest)) / .03); float t = Along(i.rest), bare = saturate((t - _Grow.w + (fine - .5) * .05) / .012) * saturate((.765 - t) / .012); if (_Layer < .5) i.col = lerp(i.col, float4(.60, .40, .33, .42), bare); }
                 float3 c = i.col.rgb * _BaseColor.rgb; float s = _Smooth;
                 bool hide = _Layer < .5 || _Layer > 2.5; float fur = hide ? saturate(i.col.a * 2 - 1) : 0;
                 if (hide)
@@ -87,6 +94,7 @@ Shader "Iron/Flesh"
                 float3 blood = float3(.17, .004, .004) * (.55 + .7 * n); float b = w.y * (hide ? .95 : .6);
                 c = lerp(c, blood, b); s = lerp(s, .86, b);
                 float edge = saturate(1 + w.x / .004) * (_Layer < 1.5 || _Layer > 2.5) * step(w.x, 0); c = lerp(c, float3(.09, .003, .003), edge * .8);
+                c = lerp(c, float3(.32, .03, .025), wet * .7); s = lerp(s, .85, wet);
                 float3 N = normalize(front ? i.n : -i.n); if (!front) c = float3(.13, .008, .008) * (.6 + .8 * n);
                 N = BumpNormal(N, i.wp, n, _Bump * (1 + fur * 3));
                 InputData d = (InputData)0; d.positionWS = i.wp; d.normalWS = N; d.viewDirectionWS = GetWorldSpaceNormalizeViewDir(i.wp); d.shadowCoord = TransformWorldToShadowCoord(i.wp); d.bakedGI = SampleSH(N);
@@ -115,7 +123,7 @@ Shader "Iron/Flesh"
             #pragma vertex Vert
             #pragma fragment FragD
             #pragma multi_compile_instancing
-            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; float x = Wounds(i.rest, n).x; if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-x); return i.cs.z; }
+            float FragD(Varyings i) : SV_Target { UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i); float n = Noise3(i.rest * 85) * .65 + Noise3(i.rest * _BumpScale) * .35; float x = Wounds(i.rest, n).x; if (_Near > .5) clip(nearest); if (_Layer < 1.5 || _Layer > 2.5 || _Bone > .5) clip(-x); if (_Grow.x != 0) clip(Grown(i.rest, n)); return i.cs.z; }
             ENDHLSL
         }
     }

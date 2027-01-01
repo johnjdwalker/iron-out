@@ -55,6 +55,8 @@ public class Hand : MonoBehaviour
         effort = d.magnitude > .04f ? Vector3.ClampMagnitude(effort + d * 9000 * dt, 1900) : Vector3.Lerp(effort, Vector3.zero, dt * 6); rb.AddForceAtPosition(Vector3.ClampMagnitude(d * k + effort - rb.GetPointVelocity(w) * c, 2600), w);
     }
     float punchAgain; public float Punched { get; private set; }
+    /// <summary>How far your hands are ahead of what they hold, added up: a light tug is not enough to tear anything.</summary>
+    public static float Tug(GoreDummy d) { float s = 0; foreach (var h in PlayerBody.Hands) if (h && h.dummy == d) s += (h.Palm - d.parts[h.dummyPart].rb.transform.TransformPoint(h.dummyAt)).magnitude; return s; }
     /// <summary>A fast empty hand is a punch. It counts once, then the hand has to slow down or pull back.</summary>
     void Punch()
     {

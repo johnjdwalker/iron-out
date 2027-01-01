@@ -59,7 +59,7 @@ public static class Slicer
 /// <summary>A cut end that slowly puffs up and goes red and purple.</summary>
 public class Swell : MonoBehaviour
 {
-    Mesh mesh; Vector3[] v, go; Color[] c; float[] near; float age, next; public float Puff { get; private set; } const float Time8 = 7;
+    Mesh mesh; Vector3[] v, go; Color[] c; float[] near; float age, next; public float Puff { get; private set; } [System.NonSerialized] public bool Calm; const float Time8 = 7;
     public static Swell On(Renderer r, Vector3 world, Vector3 normal)
     {
         var f = r.GetComponent<MeshFilter>(); if (!f || !f.sharedMesh) return null; var s = r.gameObject.AddComponent<Swell>(); s.mesh = Instantiate(f.sharedMesh); s.mesh.MarkDynamic(); f.sharedMesh = s.mesh; var p = r.transform.InverseTransformPoint(world); var n = r.transform.InverseTransformDirection(normal); s.v = s.mesh.vertices; s.c = s.mesh.colors; s.go = new Vector3[s.v.Length]; s.near = new float[s.v.Length];
@@ -67,6 +67,6 @@ public class Swell : MonoBehaviour
     }
     void Update()
     {
-        if (age >= Time8 || (next -= Time.deltaTime) > 0) { age += Time.deltaTime; return; } next = .1f; age += Time.deltaTime; Puff = Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / Time8)); var a = new Vector3[v.Length]; var k = new Color[v.Length]; var sore = new Color(.34f, .05f, .09f); for (int i = 0; i < v.Length; i++) { a[i] = v[i] + go[i] * Puff; float al = c[i].a; k[i] = Color.Lerp(c[i], sore, near[i] * Puff * (al > .01f ? .75f : .25f)); k[i].a = Mathf.Lerp(al, al * .55f, near[i] * Puff); } mesh.vertices = a; mesh.colors = k;
+        if (!Calm && age >= Time8 || Calm && Puff <= 0 || (next -= Time.deltaTime) > 0) { age += Time.deltaTime; return; } next = .1f; age += Time.deltaTime; Puff = Calm ? Mathf.Max(0, Puff - .06f) : Mathf.SmoothStep(0, 1, Mathf.Clamp01(age / Time8)); var a = new Vector3[v.Length]; var k = new Color[v.Length]; var sore = new Color(.34f, .05f, .09f); for (int i = 0; i < v.Length; i++) { a[i] = v[i] + go[i] * Puff; float al = c[i].a; k[i] = Color.Lerp(c[i], sore, near[i] * Puff * (al > .01f ? .75f : .25f)); k[i].a = Mathf.Lerp(al, al * .55f, near[i] * Puff); } mesh.vertices = a; mesh.colors = k;
     }
 }
