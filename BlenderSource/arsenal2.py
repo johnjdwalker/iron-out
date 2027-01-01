@@ -81,6 +81,33 @@ def RedMender():
     for dx in (0, .012): h.tube([(x + dx, y, front(torso_s, x + dx, y, .006)[2]) for x, y in [(-.085 + .185 * t, .760 - .05 * math.sin(t * math.pi)) for t in np.linspace(0, 1, 15)]], .0042, "GemGreen", seg=7)
     it.part(h, "Lines", "HEALING TUBES", gadget=True, terminal=front(torso_s, .10, .76, .008)); eyes2(it, .046, .0175, -8, .043, .010); it.d.update(wires=[["Core", "Lines"], ["Core", "Eyes"]], grip=[0, .9, 0]); it.done()
 
+def BadgerClaw():
+    """A brawler's suit after a badger: stripes over the mask, small round ears, a ruff of fur and claws that shoot out of the back of the hands."""
+    it = Item("BadgerClaw", "BADGER CLAW SUIT", kind="suit", mass=6, damage=40, power="claw", colors=["Yellow", "Black"]); jaw, face, eye, neck = suit_common(it); harness(it); lo, hi = HEADC - A(.15, .155, .16), HEADC + A(.15, .20, .19)
+    def snout(P):
+        Q = mirror(P) - HEADC; d = helm(P); d = sminn(d, ell(Q, (0, -.034, .118), (.034, .030, .046)), .034); d = sminn(d, cap(Q, (.016, .040, .120), (.086, .034, .090), .010, .008), .016)
+        ear = ell(Q, (.094, .104, -.012), (.034, .036, .016)); ear = smaxx(ear, -ell(Q, (.096, .106, .006), (.021, .023, .013)), .004); return sminn(d, ear, .016)
+    slit = lambda P: box(mirror(P), HEADC + A(.043, .010, .13), (.025, .0088, .06), .003, (0, 0, 13)); q = lambda P: mirror(P) - HEADC
+    stripe = lambda P: np.maximum(np.abs(q(P)[..., 0] - .046 - .10 * np.maximum(0, q(P)[..., 1])) - .019 - .05 * np.maximum(0, q(P)[..., 1]), -(q(P)[..., 1] + .012)); nose = lambda P: ell(P - HEADC, (0, -.022, .160), (.020, .014, .022))
+    it.part(plate("Mask", armor(snout, .008, open_=[slit, neck], lines=[stripe, lambda P: np.abs(P[..., 0]) + 10 * (P[..., 1] < HEADC[1] + .02)], second=[stripe, nose]), lo, hi, PAINT, .0044, .45), "Mask", "BADGER MASK", [(.10, HEADC[1] - .06, .03), (-.10, HEADC[1] - .06, .03)], hot=True)
+    armh = lambda P: ell(mirror(P), (.235, .875, 0), (.055, .085, .085)); nk = lambda P: cap(P, (0, .9, 0), (0, 1.1, 0), .088); ax = lambda P: np.abs(P[..., 0])
+    rip = lambda P: np.maximum(np.min([np.abs(P[..., 1] - c + .42 * (ax(P) - .20)) - .0150 * np.clip((ax(P) - .045) / .05, 0, 1) for c in (.700, .755, .810)], axis=0), .055 - ax(P)); yoke = lambda P: .895 - .28 * ax(P) - P[..., 1]
+    it.part(plate("Chest", armor(torso_s, .010, open_=[lambda P: .985 - P[..., 1], lambda P: P[..., 1] - .645 - .10 * ax(P), armh, nk], lines=[yoke, lambda P: ax(P) + 10 * (P[..., 2] > 0), lambda P: np.abs(ax(P) - .050) + 10 * (P[..., 2] < 0) + 10 * (P[..., 1] > .80)], second=[rip, yoke]), (-.30, .60, -.20), (.30, 1.02, .22), PAINT, .0066, .35), "Chest", "STRIPED CHEST", [(.14, .70, .13), (-.14, .70, .13)], hot=True)
+    it.part(plate("Belly", armor(belly_s, .009, open_=[lambda P: .625 - P[..., 1], lambda P: P[..., 1] - .345], lines=[lambda P: np.abs((P[..., 1] - .35) % .064 - .032) + 10 * (ax(P) > .105), lambda P: ax(P) - .105], second=[lambda P: .105 - ax(P) + 10 * (P[..., 2] > 0), lambda P: np.maximum(.120 - ax(P), 0) + 10 * (P[..., 1] > .44)]), (-.23, .32, -.2), (.23, .66, .2), PAINT, .0066, .35), "Belly", "TOUGH BELLY", [(.10, .60, .12), (-.10, .60, .12)], hot=True)
+    def lines(k, al=None): return [lambda P: np.abs(P[..., 1] - .30), lambda P: np.abs(P[..., 1] - .42)] if k == 0 else [lambda P: np.abs(al(P) - .09), lambda P: np.abs(al(P) - .27)]
+    def second(k, al=None): return [lambda P: np.min([np.abs(P[..., 1] - c - .25 * P[..., 2]) for c in (.325, .360, .395)], axis=0) - .0095] if k == 0 else [lambda P: np.maximum(.09 - al(P), al(P) - .27)]
+    limbs(it, PAINT, second, lines, False, ("SHOULDER PAD", "FOREARM GUARD", "SLEEVE", "HEAVY GLOVE"))
+    h = Hard(); rng = np.random.RandomState(5)      # the ruff: tufts of fur round the neck
+    for row, (r0, y0, l, n) in enumerate(((.118, .985, .058, 26), (.104, 1.000, .050, 22))):
+        for k in range(n):
+            t = 2 * math.pi * (k + .5 * row) / n + rng.uniform(-.05, .05); d = A(math.sin(t), 0, math.cos(t)); a = d * (r0 - .020) * A(1.12, 1, .96) + A(0, y0, -.008); out = l * rng.uniform(.8, 1.15); e = a + d * out * .80 + A(0, -out * .55 - .004, 0); m = (a + e) / 2 + A(0, .007, 0); h.rod(tuple(a), tuple(m), .0125, BLACK if k % 3 else LEATHER, r2=.0105, seg=7); h.rod(tuple(m), tuple(e), .0105, BLACK if k % 3 else LEATHER, r2=.0010, seg=7)
+    it.part(h, "Ruff", "FUR RUFF", [(0, .985, .11), (0, .985, -.12)])
+    h = Hard(); n = 30; R = lambda t: [(math.sin(t) * r, .425, math.cos(t) * r) for r in [next(r for r in np.arange(.30, .05, -.001) if belly_s(A(math.sin(t) * r, .425, math.cos(t) * r)[None])[0] < .012)]][0]; pts = [R(t) for t in np.linspace(0, 2 * math.pi, n + 1)]
+    for a, b in zip(pts, pts[1:]): m = (A(*a) + A(*b)) / 2; d = A(*b) - A(*a); h.box(m, (np.linalg.norm(d) * 1.15, .034, .008), LEATHER, .0015, (0, -math.degrees(math.atan2(d[2], d[0])), 0))
+    c = A(*R(0)); h.box(c + A(0, 0, .006), (.086, .050, .010), STEEL, .006); [h.box(c + A(x, 0, .0125), (.0065, .036, .004), DARK, .0015, (0, 0, -16)) for x in (-.018, 0, .018)]; it.part(h, "Belt", "CLAW MARK BELT", [(.06, .425, c[2] + .01), (-.06, .425, c[2] + .01)])
+    h = Hard(); z = front(torso_s, 0, .860)[2]; h.box((0, .862, z + .003), (.040, .026, .010), DARK, .004); h.box((0, .862, z + .0085), (.024, .010, .004), GLOW, .0015); it.part(h, "Core", "HEALING CELL", gadget=True, terminal=(0, .838, z + .004))
+    eyes2(it, .049, .0155, 13, .043, .010); it.d.update(wires=[["Core", "Eyes"]], grip=[0, .9, 0]); it.done()
+
 # ---------------------------------------------------------------- hand pistols
 def frame(h, l, w=.026, y=0., g=.098, lean=17, mat=PAINT): h.box((0, y, l / 2 - .032), (w, .020, l), mat, .004); grip_(h, .0, y - .008, w + .003, g, lean); guard(h, .012, .066, y - .008, .029)
 def slide(h, z0, z1, w=.0265, y=.024, hh=.028, mat=PAINT2): h.box((0, y, (z0 + z1) / 2), (w, hh, z1 - z0), mat, .004); serr(h, y, z0 + .010, 7, w / 2 + .0003); h.box((w / 2 - .001, y + .006, .052), (.004, .012, .028), STEEL, .001); h.box((0, y + hh / 2 + .0025, z0 + .010), (.016, .005, .007), BLACK, .001); h.box((0, y + hh / 2 + .0025, z1 - .007), (.004, .006, .006), BLACK, .001)
@@ -104,7 +131,7 @@ def Derringer():
 def SnubRevolver():
     it = gun("SnubRevolver", "SNUB REVOLVER", mass=.7, damage=30, recoil=[3.8, 10], rpm=220, rounds=5, spread=1.1, colors=["Black", "Brown"]); h = Hard(); prism(h, [(-.026, .040), (.062, .040), (.062, .032), (-.004, .032), (-.004, -.006), (.062, -.006), (.062, -.016), (-.018, -.016), (-.032, .010)], -.0095, .0095, PAINT, "zy"); grip_(h, -.016, -.010, .027, .078, 22, PAINT2); guard(h, -.006, .050, -.016, .028); h.box((0, .042, -.030), (.006, .018, .010), STEEL, .002, (-25, 0, 0)); it.part(h, "Frame", "SNUB FRAME", base=True, bevel=.002)
     h = Hard(); h.rod((0, .013, -.002), (0, .013, .058), .0180, STEEL, seg=30)
-    for k in range(5): a = k * 2 * math.pi / 5; c = (.0112 * math.cos(a), .013 + .0112 * math.sin(a)); h.rod((c[0], c[1], .058), (c[0], c[1], .0586), .0050, VOID, bevel=0, seg=12); a += math.pi / 5; h.rod((.019 * math.cos(a), .013 + .019 * math.sin(a), .018), (.019 * math.cos(a), .013 + .019 * math.sin(a), .056), .0034, DARK, seg=8)
+    for k in range(5): a = k * 2 * math.pi / 5; c = (.0112 * math.cos(a), .013 + .0112 * math.sin(a)); h.rod((c[0], c[1], .058), (c[0], c[1], .0586), .0050, VOID, bevel=0, seg=12); h.rod((c[0], c[1], -.0026), (c[0], c[1], -.002), .0053, VOID, bevel=0, seg=16); a += math.pi / 5; h.rod((.019 * math.cos(a), .013 + .019 * math.sin(a), .018), (.019 * math.cos(a), .013 + .019 * math.sin(a), .056), .0034, DARK, seg=8)
     it.part(h, "Cylinder", "FIVE SHOT CYLINDER", gadget=True); h = Hard(); barrel(h, .024, .062, .112, .0095, None, .0056); h.box((0, .011, .084), (.011, .016, .044), PAINT, .003); h.box((0, .036, .100), (.004, .010, .018), PAINT, .001); it.part(h, "Barrel", "SNUB BARREL", [(0, .037, .065), (0, -.002, .065)])
     it.d.update(grip=[0, -.040, -.026], muzzle=[0, .024, .115], support=[0, -.045, -.01], action="Cylinder", travel=0); it.done()
 def RayPistol():
@@ -201,7 +228,7 @@ def Halberd():
     h = Hard(); o = [(.016, .470), (.060, .440), (.122, .425), (.146, .480), (.150, .535), (.140, .590), (.118, .632), (.070, .600), (.016, .570)]; n = len(o); V = [(x, y, z * (.0005 if x > .115 else .0055)) for z in (-1, 1) for x, y in o]; h.put(V, [list(range(n))[::-1], list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], STEEL); prism(h, [(-.014, .490), (-.050, .505), (-.108, .470), (-.060, .545), (-.014, .555)], -.0045, .0045, STEEL); h.rod((0, .445, 0), (0, .590, 0), .0180, PAINT, seg=16); it.part(h, "Blade", "AXE HEAD", [(.014, .450, .012), (-.014, .450, .012)], hot=True, smooth=20)
     h = Hard(); double(h, [(.585, .012), (.630, .020), (.720, .012), (.800, .0008)], .0095); it.part(h, "Point", "TOP SPIKE", [(0, .592, .010)], hot=True, smooth=20); it.d.update(grip=[0, -.12, 0], edgeAt=[.145, .53, 0], tip=[0, .80, 0], muzzle=[0, .80, 0]); it.done()
 
-ALL3 = [NightClaw, RedMender, PocketPistol, LongSlide, TargetPistol, Derringer, SnubRevolver, RayPistol, Broomhandle, TacPistol, BattleRifle, ScoutRifle, NightSMG, PumpShorty, NailGun, RailGun, Dagger, Machete, Cleaver, TwinFang, Mace, Sledge, Crowbar, Pickaxe, Wrench, Halberd]
+ALL3 = [NightClaw, RedMender, BadgerClaw, PocketPistol, LongSlide, TargetPistol, Derringer, SnubRevolver, RayPistol, Broomhandle, TacPistol, BattleRifle, ScoutRifle, NightSMG, PumpShorty, NailGun, RailGun, Dagger, Machete, Cleaver, TwinFang, Mace, Sledge, Crowbar, Pickaxe, Wrench, Halberd]
 items.COL["White"] = (.8, .8, .8)
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; bad = []

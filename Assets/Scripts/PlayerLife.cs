@@ -12,7 +12,7 @@ public static class Settings
 public class PlayerLife : MonoBehaviour
 {
     public static PlayerLife I; public float hp = 100, charge; public int downs; float since = 99, flash, dripIn; readonly float[] lost = new float[2], grow = { 1, 1 }; readonly bool[] stabbed = new bool[2]; readonly Vector4[] wounds = new Vector4[32], kinds = new Vector4[32]; int count; MaterialPropertyBlock block, tint; Renderer veil; Sign sign; readonly List<GameObject> arms = new List<GameObject>();
-    PlayerBody B => PlayerBody.I; public bool Mender => B.suit && B.suit.def.power == "mend"; public int Wounds => count; public GameObject LastArm => arms.Count > 0 ? arms[^1] : null;
+    PlayerBody B => PlayerBody.I; public bool Mender => B.suit && B.suit.def.power is "mend" or "claw"; public int Wounds => count; public GameObject LastArm => arms.Count > 0 ? arms[^1] : null;
     void Awake() { I = this; block = new MaterialPropertyBlock(); tint = new MaterialPropertyBlock(); }
     static int Side(Hand h) => h.right ? 0 : 1; public bool Lost(Hand h) => lost[Side(h)] > 0; public float Grown(int side) => grow[side];
 
@@ -21,16 +21,33 @@ public class PlayerLife : MonoBehaviour
         if (B.suit) { d *= Mender ? .3f : .45f; if (!self) charge = Mathf.Min(60, charge + d * 3); } hp -= d; if (Mender) hp = Mathf.Max(5, hp); since = 0; flash = Mathf.Max(flash, .35f + d / 40); B.left.Buzz(.7f, .1f); B.right.Buzz(.7f, .1f); if (hp <= 0) Down();
     }
     /// <summary>Knocked out: you wake up back at the bench, and he waits a little.</summary>
+    readonly Vector4[] ends = new Vector4[32]; Anatomy.Track shot; GameObject skull; float dying, show; public bool HeadHole => skull; public bool Dying => dying > 0;
+    /// <summary>Is a gun pointed at your own head?</summary>
+    public bool AtHead(Vector3 m, Vector3 f) { var c = B.mirrorHead.TransformPoint(new Vector3(0, .17f, .03f)); var d = c - m; float t = Vector3.Dot(d, f); return d.magnitude < .55f && t > -.05f && (d - f * t).magnitude < .10f; }
+    /// <summary>You shot yourself. Only counts with HURT MYSELF on.</summary>
+    public bool ShotSelf(Vector3 m, Vector3 f, ItemDef gun, bool through)
+    {
+        bool head = AtHead(m, f); Vector3 at = m; int bone = -1; if (!head) { for (int k = 0; k < 30 && bone < 0; k++) { at = m + f * (k * .02f); if (Inside(at, null, out int b) > .01f && b <= 1) bone = b; } if (bone < 0) return false; } if (dying > 0) return true;
+        if (!Settings.SelfHurt) { Shop.I.Say("That would have hit you! Turn on HURT MYSELF in the menu (Y) to make it count."); return true; } flash = 1.6f; B.left.Buzz(1, .4f); B.right.Buzz(1, .4f);
+        if (!head) { Mark(bone, at, gun.pellets > 1 ? .045f : .022f); Blood.I.Spray(at, -f, 3); Sfx.Play(Snd.Squish, at); Hurt(Mathf.Min(70, gun.damage * Mathf.Min(gun.pellets, 5) * .8f), at, true); return true; }
+        Anatomy.Ready(DummyStand.I.prefab); var h = B.mirrorHead; shot = Anatomy.Trace(2, h.InverseTransformPoint(m) + PlayerBody.Rest[2], h.InverseTransformDirection(f)); Sfx.Play(Snd.Squish, m, 1, .7f); Sfx.Play(Snd.Crack, m); if (shot != null) for (int k = 0; k < 3; k++) Blood.I.Spray(h.TransformPoint(shot.to - PlayerBody.Rest[2]), f, 3); hp = 1; dying = .8f; return true;
+    }
+    /// <summary>The hole stays a while after you wake up, so you can look at it in the mirror.</summary>
+    void Skull()
+    {
+        if (shot == null) return; float r = .0135f; int a = Slot(), b = Slot(); wounds[a] = new Vector4(shot.from.x, shot.from.y, shot.from.z, r * 1.35f); wounds[b] = new Vector4(shot.to.x, shot.to.y, shot.to.z, r * 1.8f); kinds[a] = kinds[b] = new Vector4(1, 0, 1, 0); ends[a] = new Vector4(shot.to.x, shot.to.y, shot.to.z, r); ends[b] = Vector4.zero;
+        skull = Anatomy.Tube(shot, B.mirrorHead, Matrix4x4.Translate(-PlayerBody.Rest[2]), r * 1.02f, r * 1.06f, LayerMask.NameToLayer("Mirror")); show = 60; shot = null; Push(); Shop.I.Say("It went right through your skull! You are back at the bench. Look in the mirror.");
+    }
     void Down() { downs++; Heal(); flash = 1.6f; B.left.LetGo(); B.right.LetGo(); GetComponent<Rig>().Place(); if (DummyStand.I.dummy) DummyStand.I.dummy.Calm(4); Shop.I.Say("You got knocked out! You are back at the bench with full health."); Sfx.Play(Snd.Boom, B.head.position, .6f, .5f); }
-    public void Heal() { hp = 100; count = 0; for (int k = 0; k < 2; k++) { if (hanging[k] != null && hanging[k].hang) Destroy(hanging[k].hang.gameObject); hanging[k] = null; Whole(k); } Mend(); Push(); }
+    public void Heal() { hp = 100; count = 0; show = 0; if (skull) Destroy(skull); skull = null; for (int k = 0; k < 2; k++) { if (hanging[k] != null && hanging[k].hang) Destroy(hanging[k].hang.gameObject); hanging[k] = null; Whole(k); } Mend(); Push(); }
 
-    void Push() { block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", count); saws.Push(block); foreach (var g in Saw.Grooves) if (ReferenceEquals(g.d, null) && g.faces) g.faces.GetComponent<MeshRenderer>().SetPropertyBlock(block); B.skin.SetPropertyBlock(block); block.SetFloat("_Near", 1); foreach (var r in inside) if (r) r.SetPropertyBlock(block); block.SetFloat("_Near", 0); }   // what is under the skin only shows where you are cut
-    void Mark(int bone, Vector3 w, float size) { int k = count < wounds.Length ? count++ : Random.Range(0, wounds.Length); var r = B.bones[bone].InverseTransformPoint(w) + PlayerBody.Rest[bone]; wounds[k] = new Vector4(r.x, r.y, r.z, size); kinds[k] = new Vector4(.42f, 0, 1, 1); Push(); }
+    void Push() { block.SetVectorArray("_Wounds", wounds); block.SetVectorArray("_WoundKind", kinds); block.SetFloat("_WoundCount", count); block.SetVectorArray("_WoundEnd", ends); saws.Push(block); foreach (var g in Saw.Grooves) if (ReferenceEquals(g.d, null) && g.faces) g.faces.GetComponent<MeshRenderer>().SetPropertyBlock(block); B.skin.SetPropertyBlock(block); block.SetFloat("_Near", 1); foreach (var r in inside) if (r) r.SetPropertyBlock(block); block.SetFloat("_Near", 0); }   // what is under the skin only shows where you are cut
+    void Mark(int bone, Vector3 w, float size) { int k = Slot(); var r = B.bones[bone].InverseTransformPoint(w) + PlayerBody.Rest[bone]; wounds[k] = new Vector4(r.x, r.y, r.z, size); kinds[k] = new Vector4(.42f, 0, 1, 1); Push(); }
 
     void Update()
     {
-        float dt = Time.deltaTime; since += dt; bool m = Mender; if (hp < 100 && since > (m ? .6f : 4)) hp = Mathf.Min(100, hp + (m ? 14 : 5) * dt);
-        if (count > 0 && since > (m ? 1 : 15)) { float f = Mathf.Exp(-dt * (m ? 1.1f : .3f)); bool any = false; for (int k = 0; k < count; k++) { wounds[k].w *= f; if (wounds[k].w > .004f) any = true; } if (!any) { count = 0; Mend(); } Push(); }   // wounds close up
+        float dt = Time.deltaTime; if (dying > 0 && (dying -= dt) <= 0) { Down(); Skull(); } show -= dt; since += dt; bool m = Mender; if (hp < 100 && since > (m ? .6f : 4)) hp = Mathf.Min(100, hp + (m ? 14 : 5) * dt);
+        if (count > 0 && show <= 0 && since > (m ? 1 : 15)) { if (skull) { Destroy(skull); skull = null; for (int k = 0; k < count; k++) ends[k].w = 0; } float f = Mathf.Exp(-dt * (m ? 1.1f : .3f)); bool any = false; for (int k = 0; k < count; k++) { wounds[k].w *= f; if (wounds[k].w > .004f) any = true; } if (!any) { count = 0; Mend(); } Push(); }   // wounds close up
         for (int k = 0; k < 2; k++) { if (lost[k] > 0 && growing[k]) { grow[k] += dt / Regrow.Seconds; if (grow[k] < 1) growing[k].Grow(grow[k]); else { Whole(k); if (B.suit) Sfx.Play(Snd.Power, Shoulder(k), .6f, 1.4f); (k == 0 ? B.right : B.left).Buzz(.8f, .3f); } } else if (lost[k] > 0) { lost[k] += dt; if (lost[k] < 5 && (dripIn -= dt) < 0) { dripIn = .09f; Blood.I.Drop(Stub(k) + Random.insideUnitSphere * .02f, Random.insideUnitSphere * .6f, .9f); } if (lost[k] > (m ? 1.5f : 25)) { if (hanging[k] != null && hanging[k].hang) Sever(k == 0 ? B.right : B.left, hanging[k]); grow[k] = .0001f; growing[k] = Regrow.Begin(B, k, cutAt[k], stump[k]); } } }
         Inner(count > 0 && !B.suit);
         if (Settings.SelfHurt) { Stab(B.right, B.left); Stab(B.left, B.right); } Show(dt);
@@ -87,7 +104,7 @@ public class PlayerLife : MonoBehaviour
         }
         var rb = g.AddComponent<Rigidbody>(); rb.mass = 2; var gr = g.AddComponent<Grab>(); gr.rb = rb; arms.Add(g); if (arms.Count > 4) { Destroy(arms[0]); arms.RemoveAt(0); } if (taker) gr.Take(taker); if (half != null) { hanging[k] = half; gr.allow = _ => false; HangingArm.On(rb, half, block); } lost[k] = .01f; grow[k] = 0; for (int q = 0; q < count; q++) if (wounds[q].x * (k == 0 ? 1 : -1) > .2f) wounds[q].w = 0; Push(); for (int q = 0; q < 3; q++) Blood.I.Spray(w, n + Random.insideUnitSphere * .7f, 3); Sfx.Play(Snd.Crack, w); Sfx.Play(Snd.Squish, w, 1, .8f); B.left.Buzz(1, .4f); B.right.Buzz(1, .4f); Hurt(half != null ? 12 : 20, w, true);
     }
-    int Slot() => count < wounds.Length ? count++ : Random.Range(0, wounds.Length);
+    int Slot() { int k = count < wounds.Length ? count++ : Random.Range(0, wounds.Length); ends[k] = Vector4.zero; return k; }
     readonly Cuts saws = new Cuts(); public Cuts Saws => saws; void Mend() { saws.Clear(); Saw.Grooves.RemoveAll(x => ReferenceEquals(x.d, null) && !x.hang); } float ache; public void Gash(Groove g, float more) { if (g.hang) lost[g.part < 6 ? 0 : 1] = .01f; if (g.sore >= count) g.sore = -1; if (!g.hang) Saw.Open(g, saws, wounds, kinds, Slot); Push(); since = 0; ache += more * 25; if (ache > 4) { Hurt(ache, B.bones[g.part].position, true); ache = 0; } }
     SkinnedMeshRenderer inner; readonly List<Renderer> inside = new List<Renderer>();
     /// <summary>What is under your own skin: the same muscle and bones the dummy has. It is only drawn while you have a wound.</summary>

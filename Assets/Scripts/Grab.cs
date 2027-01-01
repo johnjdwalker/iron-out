@@ -5,7 +5,7 @@ using UnityEngine;
 public class Grab : MonoBehaviour
 {
     public Rigidbody rb; public bool handle; public Vector3 grip; public Quaternion gripRot = Quaternion.identity; public Transform support; public bool longHandle;
-    [NonSerialized] public Hand main, second, lastHand; public Func<Hand, Quaternion> turn; public Func<Vector3, Quaternion, Vector3> guide; public Action onGrab, onRelease; public Func<Hand, bool> allow; public bool locked;
+    [NonSerialized] public Hand main, second, lastHand; public Func<Hand, Quaternion> turn; public Func<Vector3, Quaternion, Vector3> guide; public Action onGrab, onRelease; public Func<Hand, bool> allow; public bool locked, sticky;
     Vector3 offP, secondP; Quaternion offR; Vector3 kickP, kickPV, kickR, kickRV; [NonSerialized] public Vector3 throwVel; int layer;
     float stuck; public bool Held => main;
     void Awake() { if (!rb) rb = GetComponent<Rigidbody>(); rb.maxAngularVelocity = 40; rb.interpolation = RigidbodyInterpolation.Interpolate; rb.collisionDetectionMode = CollisionDetectionMode.ContinuousDynamic; }

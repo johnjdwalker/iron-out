@@ -8,7 +8,7 @@ public class Hand : MonoBehaviour
     public float grip, trigger; public bool buttonA, buttonB; public Vector2 stick;
     [System.NonSerialized] public Grab held; [System.NonSerialized] public GoreDummy dummy; int dummyPart; Vector3 dummyAt, span; public Vector3 Velocity { get; private set; } public Vector3 Spin { get; private set; }
     /// <summary>How far the real handle in your fist stands up from where the controller points, in degrees. Measured from the controller itself.</summary>
-    public float Tilt { get; private set; } = 60; InputAction aHold, aPoint; InputAction aGrip, aTrigger, aA, aB, aStick; bool was; Vector3 last; Quaternion lastR; readonly Vector3[] vs = new Vector3[5]; int vi; public bool TriggerDown { get; private set; } bool trig; public bool ADown { get; private set; } bool aWas; float callTime;
+    public float Tilt { get; private set; } = 60; InputAction aHold, aPoint; InputAction aGrip, aTrigger, aA, aB, aStick; bool was; Vector3 last; Quaternion lastR; readonly Vector3[] vs = new Vector3[5]; int vi; public bool TriggerDown { get; private set; } bool trig; public bool ADown { get; private set; } public bool BDown { get; private set; } bool aWas, bWas; float callTime;
     public Vector3 Palm => transform.TransformPoint(palm); /* A held controller is a fist with the palm facing inward, so the hand is rolled a quarter turn from where the controller points. */ public Quaternion Roll => Quaternion.Euler(0, 0, right ? -90 : 90); public Quaternion Rot => transform.rotation * Quaternion.Inverse(Roll); public static readonly Collider[] hits = new Collider[48];
     void OnEnable()
     {
@@ -22,7 +22,7 @@ public class Hand : MonoBehaviour
     {
         if (tracked && !bot) transform.rotation = tracked.rotation * Roll;
         if (!bot) { grip = aGrip.ReadValue<float>(); trigger = aTrigger.ReadValue<float>(); buttonA = aA.IsPressed(); buttonB = aB.IsPressed(); stick = aStick.ReadValue<Vector2>(); Quaternion rod = aHold.ReadValue<Quaternion>(), aim = aPoint.ReadValue<Quaternion>(); if (Quaternion.Dot(rod, rod) > .9f && Quaternion.Dot(aim, aim) > .9f) { var d = Quaternion.Inverse(aim) * (rod * Vector3.forward); float up = Mathf.Atan2(d.y, d.z) * Mathf.Rad2Deg; if (Mathf.Abs(d.x) < .35f && up > 30 && up < 95) Tilt = up; } }
-        if (PlayerLife.I && PlayerLife.I.Lost(this)) { grip = trigger = 0; buttonA = buttonB = false; } bool t = trigger > .55f; TriggerDown = t && !trig; trig = t; ADown = buttonA && !aWas; aWas = buttonA;
+        if (PlayerLife.I && PlayerLife.I.Lost(this)) { grip = trigger = 0; buttonA = buttonB = false; } bool t = trigger > .55f; TriggerDown = t && !trig; trig = t; ADown = buttonA && !aWas; aWas = buttonA; BDown = buttonB && !bWas; bWas = buttonB;
         float dt = Mathf.Max(Time.deltaTime, .001f); if ((transform.position - last).sqrMagnitude > .09f) { last = transform.position; System.Array.Clear(vs, 0, 5); } vs[vi++ % 5] = (transform.position - last) / dt; last = transform.position; var s = Vector3.zero; foreach (var v in vs) s += v; Velocity = s / 5; (transform.rotation * Quaternion.Inverse(lastR)).ToAngleAxis(out float a, out var ax); lastR = transform.rotation; if (a > 180) a -= 360; if (!float.IsInfinity(ax.x)) Spin = Vector3.Lerp(Spin, Vector3.ClampMagnitude(ax * a * Mathf.Deg2Rad / dt, 25), .4f);
         bool g = was ? grip > .35f : grip > .6f; if (g && !was && !held) Close(); if (!g && was) Open(); was = g;
         if (own) PlayerLife.I.PullOwn(this); if (g && trig && !held && !dummy && !own && !rack) { callTime += Time.deltaTime; if (callTime > .25f) { callTime = -1; Weapon.Recall(this); } } else callTime = 0;
@@ -52,7 +52,7 @@ public class Hand : MonoBehaviour
     {
         var h = PlayerBody.Hands[0]; if (!h || h.dummy != d || h.other.dummy != d || !d.CanSplit || !h.OnBody || !h.other.OnBody) return 0; var now = h.Span(); var g = now - h.span; float s = g.x * Mathf.Sign(now.x); return s > Mathf.Abs(g.y) ? s : 0;
     }
-    void Open() { if (held) held.Drop(this); Free(); }
+    void Open() { if (held && !held.sticky) held.Drop(this); Free(); }
     void LateUpdate() { if (eyeOf) { eyeOf.HoldEye(eye, Fingers, Rot); if (eyeOf.Nerve(eye)) Buzz(.25f, .02f); } }
     void Free() { own = false; rack = null; if (eyeOf) eyeOf.DropEye(eye, Velocity); eyeOf = null; if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
     /// <summary>A soft push toward a place that can never overshoot, however light the thing is.</summary>

@@ -37,7 +37,7 @@ def Revolver():
     it = gun("Revolver", "HEAVY REVOLVER", mass=1.2, damage=48, recoil=[5, 12], rpm=170, rounds=6, spread=.5, colors=["Silver", "Brown"])
     h = Hard(); prism(h, [(-.030, .044), (.074, .044), (.074, .036), (-.006, .036), (-.006, -.006), (.074, -.006), (.074, -.018), (-.020, -.018), (-.036, .010)], -.010, .010, PAINT, "zy"); grip_(h, -.018, -.012, .028, .100, 20, PAINT2); guard(h, -.006, .056, -.018, .030); h.box((0, .046, -.034), (.007, .022, .012), STEEL, .002, (-25, 0, 0)); it.part(h, "Frame", "REVOLVER FRAME", base=True, bevel=.002)
     h = Hard(); h.rod((0, .015, -.002), (0, .015, .046 + .022), .0195, STEEL, seg=30)
-    for k in range(6): a = k * math.pi / 3; c = (.0125 * math.cos(a), .015 + .0125 * math.sin(a)); h.rod((c[0], c[1], .068), (c[0], c[1], .0686), .0052, VOID, bevel=0, seg=12); a += math.pi / 6; h.rod((.0205 * math.cos(a), .015 + .0205 * math.sin(a), .022), (.0205 * math.cos(a), .015 + .0205 * math.sin(a), .066), .0036, DARK, seg=8)
+    for k in range(6): a = k * math.pi / 3; c = (.0125 * math.cos(a), .015 + .0125 * math.sin(a)); h.rod((c[0], c[1], .068), (c[0], c[1], .0686), .0052, VOID, bevel=0, seg=12); h.rod((c[0], c[1], -.0026), (c[0], c[1], -.002), .0055, VOID, bevel=0, seg=16); a += math.pi / 6; h.rod((.0205 * math.cos(a), .015 + .0205 * math.sin(a), .022), (.0205 * math.cos(a), .015 + .0205 * math.sin(a), .066), .0036, DARK, seg=8)
     it.part(h, "Cylinder", "CYLINDER", gadget=True)
     h = Hard(); barrel(h, .027, .074, .215, .0105, hole=.0062); h.box((0, .010, .125), (.013, .022, .100), STEEL, .004); h.box((0, .041, .144), (.008, .006, .138), DARK, .001); h.box((0, .050, .204), (.004, .012, .014), BLACK, .001); it.part(h, "Barrel", "HEAVY BARREL", [(0, .042, .077), (0, -.004, .077)])
     it.d.update(grip=[0, -.050, -.030], muzzle=[0, .027, .218], support=[0, -.05, -.01], action="Cylinder", travel=0); it.done()
@@ -153,14 +153,15 @@ def WebBlaster():
     h = Hard(); [h.rod((s * .010, .038, -.020), (s * .010, .038, .060), .0085, GLASS, seg=16) for s in (1, -1)]; [h.rod((s * .010, .038, -.014), (s * .010, .038, .054), .0060, "Card", seg=12) for s in (1, -1)]; h.box((0, .036, .020), (.040, .008, .012), DARK, .002); it.part(h, "Tanks", "WEB FLUID", gadget=True, terminal=(0, .048, .02)); it.part(button(Hard(), (0, .029, -.030), "y"), "Button", "BUTTON", gadget=True, terminal=(0, .042, -.030))
     it.d.update(wires=[["Button", "Tanks"]], grip=[0, -.045, -.010], muzzle=[0, .014, .175], support=[0, -.045, 0], action="", travel=0); it.done()
 def Claws():
+    """Worn on the fist: y points out of the knuckles, z runs along the bar you hold, and the plate lies on the back of the hand (-x)."""
     it = Item("Claws", "STEEL CLAWS", kind="blade", mass=.9, damage=52, edge=True, colors=["Yellow", "Blue"]); items.COL["Yellow"] = (.75, .50, .03)
-    h = Hard(); h.rod((0, 0, -.052), (0, 0, .052), .0125, RUBBER, seg=16); h.box((0, .036, 0), (.040, .020, .112), PAINT, .007); [h.box((0, .016, z), (.024, .050, .010), DARK, .003) for z in (-.054, .054)]; it.part(h, "Grip", "KNUCKLE GRIP", base=True)
+    h = Hard(); h.rod((0, 0, -.052), (0, 0, .052), .0105, RUBBER, seg=16); [h.tube([(0, 0, s * .050), (-.014, .004, s * .056), (-.040, -.004, s * .054), (-.056, -.014, s * .040)], .0065, DARK, seg=10) for s in (1, -1)]; h.box((-.0585, -.030, 0), (.008, .078, .084), PAINT, .004); h.box((-.0635, -.030, 0), (.004, .050, .056), DARK, .0015); it.part(h, "Grip", "KNUCKLE GRIP", base=True)
     h = Hard()
-    for z in (-.036, 0, .036):
-        k = len(h.v); blade(h, [(.040, .009, -.008), (.14, .012, -.006), (.24, .018, .004), (.31, .028, .020), (.335, .034, .031)], .0046)
+    for z in (-.0235, 0, .0235):
+        k = len(h.v); blade(h, [(-.012, -.049, -.066), (.060, -.047, -.067), (.14, -.040, -.062), (.21, -.030, -.050), (.265, -.018, -.033), (.300, -.008, -.014), (.314, -.0035, -.0045)], .0052)
         for i in range(k, len(h.v)): h.v[i] = (h.v[i][0], h.v[i][1], h.v[i][2] + z)
-    it.part(h, "Blade", "THREE BLADES", [(0, .048, .036), (0, .048, 0), (0, .048, -.036)], hot=True, smooth=25)
-    h = Hard(); h.box((0, .049, 0), (.030, .010, .104), PAINT2, .003); [bolt(h, (.015, .049, z), "x") for z in (-.045, -.018, .018, .045)]; it.part(h, "Guard", "CLAW PLATE", [(.014, .046, .05)]); it.d.update(grip=[0, 0, 0], edgeAt=[.014, .20, 0], tip=[.034, .335, 0]); it.done()
+    it.part(h, "Blade", "THREE BLADES", [(-.058, .010, .0235), (-.058, .010, 0), (-.058, .010, -.0235)], hot=True, smooth=25)
+    h = Hard(); [h.box((-.0575, .002, z), (.0245, .030, .0115), PAINT2, .003) for z in (-.0235, 0, .0235)]; h.box((-.0665, -.006, 0), (.005, .014, .076), STEEL, .0015); [bolt(h, (-.0690, -.006, z), "x") for z in (-.030, -.012, .012, .030)]; it.part(h, "Guard", "CLAW PLATE", [(-.068, -.002, .034)]); it.d.update(grip=[0, 0, 0], edgeAt=[-.040, .14, 0], tip=[-.004, .314, 0]); it.done()
 def Spear():
     it = Item("Spear", "JUNGLE SPEAR", kind="spear", mass=2.0, damage=64, edge=True, colors=["Purple", "Black"])
     h = Hard(); h.rod((0, -.60, 0), (0, .52, 0), .0125, BLACK, seg=14); [ring(h, .012, .0155, y, .016, PAINT, "y", 16, .001) for y in (-.55, -.30, -.10, .12, .34, .48)]; [h.tube([(.0135 * math.cos(t), -.09 + .2 * t / 50, .0135 * math.sin(t)) for t in np.linspace(0, 50, 140)], .0022, LEATHER, seg=4)]; it.part(h, "Handle", "LONG SHAFT", base=True)

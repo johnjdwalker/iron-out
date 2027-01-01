@@ -9,14 +9,25 @@ public class Weapon : MonoBehaviour
     void OnEnable() => All.Add(this); void OnDisable() => All.Remove(this);
     public void Begin(ItemDef d, List<BuildPart> ps, List<BuildPart> att)
     {
-        def = d; parts = ps; attachments = att; rb = gameObject.AddComponent<Rigidbody>(); rb.mass = d.mass; rb.isKinematic = true; rb.maxAngularVelocity = 45; sharp = d.edge || d.spikes ? .15f : 1; if (d.Suit) return; Measure();
+        def = d; parts = ps; attachments = att; rb = gameObject.AddComponent<Rigidbody>(); rb.mass = d.mass; rb.isKinematic = true; rb.maxAngularVelocity = 45; sharp = (d.edge || d.spikes) && !Claw ? .15f : 1; if (d.Suit) return; Measure();
         grab = gameObject.AddComponent<Grab>(); grab.rb = rb; grab.handle = true; grab.grip = d.Grip; grab.longHandle = d.kind is "hammer" or "axe" or "club" or "spear" || d.name == "TitanSword" || d.name is "Katana" or "TwinFang";
         // blades and hammers lean forward out of the fist with the edge (or the face) leading; the shield faces away
-        grab.gripRot = d.Gun ? Quaternion.identity : d.kind == "shield" ? Quaternion.Euler(-30, 0, 0) : Lean(60); if (!d.Gun && d.kind is not ("shield" or "bow" or "bomb")) grab.turn = h => Lean(h.Tilt); grab.guide = Sawing; grab.onGrab = () => { taken = true; flying = 0; }; grab.onRelease = Thrown;
+        grab.gripRot = d.Gun ? Quaternion.identity : d.kind == "shield" ? Quaternion.Euler(-30, 0, 0) : Lean(60); if (Claw) grab.turn = Knuckles; else if (!d.Gun && d.kind is not ("shield" or "bow" or "bomb")) grab.turn = h => Lean(h.Tilt); grab.guide = Sawing; grab.onGrab = () => { taken = true; flying = 0; }; grab.onRelease = Thrown;
         if (d.Gun) { var s = new GameObject("Support").transform; s.SetParent(transform, false); s.localPosition = PartDef.V(d.support, 0); grab.support = s; gun = gameObject.AddComponent<Gun>(); gun.Begin(this); if (d.fire == "web") gameObject.AddComponent<Web>().w = this; } if (d.kind == "bow") { grab.gripRot = Quaternion.identity; gameObject.AddComponent<Bow>().w = this; } if (d.kind == "bomb") { grab.gripRot = Quaternion.identity; gameObject.AddComponent<OrbBomb>().w = this; }
     }
     /// <summary>The handle runs through your fist the way the real controller does: hold it upright and the blade points straight up.</summary>
     static Quaternion Lean(float up) { float a = up * Mathf.Deg2Rad; Vector3 y = new Vector3(0, Mathf.Sin(a), Mathf.Cos(a)), x = new Vector3(0, -Mathf.Cos(a), Mathf.Sin(a)); return Quaternion.LookRotation(Vector3.Cross(x, y), y); }
+    /// <summary>Claws lie on the back of the hand: the blades run straight ahead past the knuckles, and the plate is on the other side from the palm.</summary>
+    static Quaternion Knuckles(Hand h) { float a = Mathf.Min(h.Tilt + ClawUp, 90) * Mathf.Deg2Rad; Vector3 y = new Vector3(0, -Mathf.Cos(a), Mathf.Sin(a)), x = new Vector3(h.right ? -1 : 1, 0, 0); return Quaternion.LookRotation(Vector3.Cross(x, y), y); }
+    public static float ClawUp = 30; public bool Claw => def.name == "Claws"; const float Gap = .0235f;
+    /// <summary>The blades of the clawed suit: they come out of the glove of this hand and stay there until you pull them in.</summary>
+    public static Weapon Spring(Hand h)
+    {
+        var def = ItemDef.All[ItemDef.Find("Claws")]; var from = Resources.Load<GameObject>("Parts/Claws").transform.Find("Blade"); var root = new GameObject("Suit claws"); root.transform.SetPositionAndRotation(h.Palm, h.Rot * Knuckles(h)); var d = System.Array.Find(def.parts, p => p.name == "Blade"); var t = Instantiate(from.gameObject, root.transform).transform; t.name = "Blade"; t.localPosition = d.Center; t.localRotation = Quaternion.identity; var b = t.gameObject.AddComponent<BuildPart>(); b.Begin(d); b.raw = 0; b.shaped = true; b.Look(); var gr = b.grab; var body = gr.rb; DestroyImmediate(gr); DestroyImmediate(body);
+        var w = root.AddComponent<Weapon>(); w.Begin(def, new List<BuildPart> { b }, new List<BuildPart>()); w.springs = true; w.rb.useGravity = false; w.grab.sticky = true; w.grab.allow = _ => false; w.grab.onRelease = () => { if (w) Destroy(w.gameObject); }; root.transform.localScale = new Vector3(1, .05f, 1); w.grab.Take(h); Sfx.Play(Snd.Clang, h.Palm, .55f, 1.9f); Sfx.Play(Snd.Whoosh, h.Palm, .6f, 1.5f); h.Buzz(1, .08f); return w;
+    }
+    bool springs, goingIn; public void PullIn() { if (goingIn) return; goingIn = true; Sfx.Play(Snd.Clang, transform.position, .35f, 2.3f); if (grab.main) grab.main.Buzz(.5f, .05f); }
+    void Springing() { if (!springs) return; float y = Mathf.MoveTowards(transform.localScale.y, goingIn ? .05f : 1, Time.deltaTime * 9); if (y != transform.localScale.y) transform.localScale = new Vector3(1, y, 1); if (goingIn && y <= .051f) grab.LetGo(); }
     Vector3 Business => transform.TransformPoint(def.edge && def.edgeAt != null && def.edgeAt.Length > 2 ? def.EdgeAt : def.kind == "hammer" ? new Vector3(0, .215f, 0) : new Vector3(0, .35f, 0));
     void Thrown() { letGo = Time.time; EndSaw(); if (inside) { Stick(); return; } bool slip = autoHold > 0; autoHold = 0; if (slip) return; if (def.Thrown && grab.throwVel.magnitude > (def.kind == "shield" ? 1.4f : 2.2f)) { if (def.kind == "shield") { thrower = grab.lastHand; back = Time.time + .9f; } flying = 2.2f; Sfx.Play(Snd.Whoosh, transform.position); rb.useGravity = false; if (def.Straight) { rb.angularVelocity = Vector3.zero; rb.rotation = transform.rotation = Quaternion.FromToRotation(Vector3.up, grab.throwVel.normalized); } else if (def.kind == "shield") rb.angularVelocity = transform.forward * 22; else rb.angularVelocity = Vector3.Cross(Vector3.up, grab.throwVel.normalized) * 14; var d = Aim(transform.position, grab.throwVel, 28, 9); if (d != Vector3.zero) rb.linearVelocity = d * Mathf.Max(7, grab.throwVel.magnitude * 1.5f); else rb.linearVelocity = grab.throwVel * 1.5f; } }
     /// <summary>A little help: bends a throw toward the dummy or a target when it is nearly on line.</summary>
@@ -39,6 +50,7 @@ public class Weapon : MonoBehaviour
     }
     void Update()
     {
+        Springing();
         if (!grab || !grab.Held || def.power != "lightning" || (zap -= Time.deltaTime) > 0 || !grab.main.TriggerDown) return; zap = .55f; var from = transform.TransformPoint(def.Muzzle); var dir = grab.main.Rot * Vector3.forward; var a = Aim(from, dir, 22, 12); if (a != Vector3.zero) dir = a; grab.main.Buzz(1, .15f);
         if (Physics.Raycast(from, dir, out var h, 14, Gun.Mask, QueryTriggerInteraction.Ignore)) { Fx.I.Lightning(from, h.point); Harmful(h.collider, h.point, h.normal, dir, 30, 14, Harm.Blast, .035f, false); } else Fx.I.Lightning(from, from + dir * 7);
     }
@@ -69,7 +81,7 @@ public class Weapon : MonoBehaviour
         if (!cut) { float dmg = def.damage * (def.kind is "blade" ? .22f : def.edge && sharp < .45f ? .5f : 1); if (body && def.kind is "hammer" or "club" or "axe") v *= 1.2f; Harmful(k.otherCollider, k.point, k.normal, dir, dmg * f, def.mass * v * .9f, Harm.Blunt, .04f, false); if (body && (def.edge || def.spikes) && sharp < .45f) Dull(body); if (!body) Sfx.Play(def.kind == "club" ? Snd.Tap : Snd.Clang, k.point, f * .7f); }
         else
         {
-            GoreDummy.Cutting = def.damage < 55; bool hit = Harmful(k.otherCollider, k.point, k.normal, dir, def.damage * f * sharp, def.mass * v * .5f, Harm.Sharp, def.kind is "blade" or "spear" ? .034f : .05f, false); GoreDummy.Cutting = false; if (!hit) Sfx.Play(Snd.Clang, k.point, f * .5f, 1.4f);
+            GoreDummy.Cutting = def.damage < 55; bool hit = Harmful(k.otherCollider, k.point, k.normal, dir, def.damage * f * sharp, def.mass * v * .5f, Harm.Sharp, def.kind is "blade" or "spear" ? .034f : .05f, false); if (hit && Claw && body) for (int s = -1; s <= 1; s += 2) body.Hit(body.PartOf(k.otherCollider), k.point + transform.forward * (s * Gap), dir, 2, 0, Harm.Sharp, .026f); GoreDummy.Cutting = false; if (!hit) Sfx.Play(Snd.Clang, k.point, f * .5f, 1.4f);
             if (body) { Ghost(body, true); passing = body; clearAt = Time.time + .28f; } // the blade goes on through
         }
         if (grab.main) grab.main.Buzz(Mathf.Clamp01(f), .07f); if (def.power == "shock" && body) { for (int q = 0; q < 2; q++) Fx.I.Lightning(k.point, k.point + Random.insideUnitSphere * .22f); Sfx.Play(Snd.Blast, k.point, .5f, 1.6f); body.Shock(); } if (def.power == "lightning" && f > .9f && body) { Fx.I.Lightning(transform.TransformPoint(def.Muzzle), k.point); }
@@ -96,14 +108,14 @@ public class Weapon : MonoBehaviour
     {
         if (passing && !inside && Time.time > clearAt) { if (Overlaps(passing)) clearAt = Time.time + .08f; else { Ghost(passing, false); passing = null; } }   // only once it is really out of him
         var tip = Tip; var mv = (tip - lastPoint) / dt; lastPoint = tip; if (mv.magnitude > 40) mv = Vector3.zero; tipSpeed = Vector3.Lerp(tipSpeed, mv, .6f); if (inside) { Stay(tip, dt); return; }
-        if (saw != null) { if (saw.Over || !grab.Held) EndSaw(); return; } if (grab.Held && def.edge && def.kind is "blade" or "axe" && Time.time > sawAgain && speed.magnitude < 1.5f) { Edge(out var e0, out var e1); saw = Saw.Try(this, transform.TransformPoint(e0), transform.TransformPoint(e1)); if (saw != null) { if (sharp < .45f) { Dull(saw.g.d); saw = null; sawAgain = Time.time + 1; } else { if (saw.g.d) Ghost(saw.g.d, true); return; } } }
+        if (saw != null) { if (saw.Over || !grab.Held) EndSaw(); return; } if (grab.Held && !Claw && def.edge && def.kind is "blade" or "axe" && Time.time > sawAgain && speed.magnitude < 1.5f) { Edge(out var e0, out var e1); saw = Saw.Try(this, transform.TransformPoint(e0), transform.TransformPoint(e1)); if (saw != null) { if (sharp < .45f) { Dull(saw.g.d); saw = null; sawAgain = Time.time + 1; } else { if (saw.g.d) Ghost(saw.g.d, true); return; } } }
         if (!Pointed || !(grab.Held || flying > 0)) return; var ax = Axis; float along = Vector3.Dot(mv, ax); if (along < .45f || along < mv.magnitude * .55f) return;
         if (Physics.Raycast(tip - ax * .05f, ax, out var h, .075f + along * dt * 1.7f, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore)) { var d = h.collider.GetComponentInParent<GoreDummy>(); if (d) Enter(d, d.PartOf(h.collider), h.point, ax, along); }
     }
     /// <summary>The point goes in.</summary>
     void Enter(GoreDummy d, int part, Vector3 at, Vector3 ax, float v)
     {
-        if (part < 0) return; Ghost(d, true); inside = d; passing = null; inPart = part; inAt = d.parts[part].rb.transform.InverseTransformPoint(at); farSide = false; outFor = 0; float f = Mathf.Clamp(v / 4, .4f, 1.2f); hitAgain = Time.time + .25f; d.Hit(part, at, ax, def.damage * .7f * f * sharp, Mathf.Min(def.mass * v * .3f, 4), Harm.Stab, .022f); Sfx.Play(Snd.Squish, at); if (grab.main) grab.main.Buzz(.8f, .09f);
+        if (part < 0) return; Ghost(d, true); inside = d; passing = null; inPart = part; inAt = d.parts[part].rb.transform.InverseTransformPoint(at); farSide = false; outFor = 0; float f = Mathf.Clamp(v / 4, .4f, 1.2f); hitAgain = Time.time + .25f; d.Hit(part, at, ax, def.damage * .7f * f * sharp, Mathf.Min(def.mass * v * .3f, 4), Harm.Stab, .022f); if (Claw) for (int s = -1; s <= 1; s += 2) d.Hit(part, at + transform.forward * (s * Gap), ax, 1, 0, Harm.Stab, .019f); Sfx.Play(Snd.Squish, at); if (grab.main) grab.main.Buzz(.8f, .09f);
         if (def.power == "shock") d.Shock(); if (flying > 0 && def.kind != "spear") { rb.position += ax * .09f; transform.position = rb.position; flying = 0; rb.useGravity = true; Stick(); }   // a thrown dagger stays in; a spear goes right through
     }
     void Stay(Vector3 tip, float dt)

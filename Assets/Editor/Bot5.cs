@@ -29,7 +29,7 @@ public static partial class Bot
     static IEnumerator Leftovers()
     {
         Press(Act.Despawn); yield return Wait(.1f);
-        foreach (var n in new[] { "Suit", "Tyrant", "NightClaw", "RedMender" })
+        foreach (var n in new[] { "Suit", "Tyrant", "NightClaw", "RedMender", "BadgerClaw" })
         {
             yield return Arm("Hammer"); R.grip = 0; yield return Wait(.3f); yield return Arm("Knife"); var keep = S.last; S.Load(ItemDef.Find(n)); S.AutoBuild(); yield return Wait(.1f); int before = Weapon.All.Count(w => w && !w.def.Suit); S.suitStand.Wear(); yield return Wait(.15f); var rest = Weapon.All.Where(w => w && !w.def.Suit).ToArray(); Check(P.suit && rest.Length == 1 && rest[0] == keep, $"{n}: {before} things before, {rest.Length} after, and the knife in your hand stays"); R.grip = 0; S.suitStand.Wear(); yield return Wait(.1f);
         }
@@ -104,7 +104,7 @@ public static partial class Bot
     }
     static IEnumerator MirrorTest()
     {
-        foreach (var n in new[] { "", "NightClaw", "RedMender", "Suit" })
+        foreach (var n in new[] { "", "NightClaw", "RedMender", "BadgerClaw", "Suit" })
         {
             if (n != "") yield return Dress(n); var g = Mirror.I.transform; var at = g.position + g.forward * 1.15f; at.y = 0; Go(at, g.position); LookAt(g.position + Vector3.up * .02f); yield return Wait(.2f); foreach (var h in PlayerBody.Hands) yield return Reach(h, P.head.position + P.transform.right * (h.right ? .32f : -.32f) + P.transform.forward * .2f + Vector3.down * .22f, P.transform.rotation, .15f); yield return Wait(.2f); Check(Mirror.I.On, "mirror is on up close"); Studio.Mirror(Mirror.I); var c = P.head; Pic("x_mirror_" + (n == "" ? "plain" : n), c.position, g.position, 75, 1000, 1100); if (n != "") { Pic("x_suit_" + n, P.head.position + P.transform.forward * .9f + P.transform.right * .5f, P.head.position + Vector3.down * .25f, 60, 1000, 1000); S.suitStand.Wear(); yield return Wait(.1f); }
         }
