@@ -19,7 +19,7 @@ If that doesn't work, use a computer: plug the headset in with a USB-C data cabl
 
 ## What you can build
 
-- **Hero gear:** star shield, thunder hammer, axe, four powered suits, web blaster, gem gauntlet, hero bow, steel claws, jungle spear, star scepter, star blaster, titan sword, shock baton and orb bomb.
+- **Hero gear:** star shield, thunder hammer, axe, five powered suits, web blaster, gem gauntlet, hero bow, steel claws, jungle spear, star scepter, star blaster, titan sword, shock baton and orb bomb.
 - **Guns:** 34 of them, from pocket pistols and revolvers to a sniper, a minigun and a grenade launcher. Most go together from 3 to 5 parts, and many take a suppressor, red dot, foregrip or flashlight.
 - **Blades and clubs:** knives, a katana, a machete, a cleaver, axes, a spear, a spiked bat, a mace, a pickaxe, a sledgehammer and more. Blades are dull until you sharpen them on the grinder.
 
@@ -31,6 +31,7 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | --- | --- |
 | Pick things up | Grip |
 | Shoot, weld, wire, spray | Trigger |
+| Spin a revolver's cylinder | B / Y, or brush it with your other hand |
 | Drop the magazine, or open a revolver or break-open gun | A with the gun in your right hand, X in your left |
 | Load a gun | Take ammo off your belt with the other hand (grip) and push it into the gun |
 | Pull the slide or handle back | Grip it with the other hand, pull back, let go |
@@ -40,6 +41,9 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | Hero bow | Take the string with the other hand, pull back, let go |
 | Orb bomb | Trigger lights it, then throw it |
 | Punch the dummy | Swing an empty hand. He bruises, then the same spot opens up, and enough hits drop him |
+| Take out his brain or heart | Punch his skull open, or rip him open, then reach in and grip it. Squeeze the trigger of that hand to smush it |
+| Claws | Punch to stab, swing to slash |
+| Clawed suit | A pops the right claws out, X the left |
 | Move his loose jaw | Shoot his jaw from the side, then push it up or down with the gun. Without the jaw you can see his vocal cords |
 | Pull out the dummy's eye | Grip with your fingers on it, and pull |
 | Skip to the next kind of build | NEXT KIND button |
@@ -50,9 +54,15 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | Settings menu | Y with nothing in your left hand. Turn HURT MYSELF on to let blades work on you |
 | Clear up everything lying around | Red DESPAWN button |
 | Change the dummy | NORMAL, FROZEN and FIGHTER buttons beside it |
-| Saw through an arm | Drag a sharp blade back and forth. It cracks halfway, hangs, then comes off |
+| Saw through an arm | Drag a sharp blade back and forth. It cracks halfway, hangs, then comes off. Keep cutting slices if you want, or cut up an arm that lies on the floor |
 
-Reloading depends on the gun. Magazine guns need a new magazine and then the slide or handle pulled back. Pump shotguns, the lever rifle and the grenade launcher take one at a time. Revolvers, double barrels and bolt guns open with A and fill in one push. Energy gadgets charge up again with A.
+Reloading depends on the gun. Magazine guns need a new magazine and then the slide or handle pulled back. A magazine keeps the rounds left in it, and one stays in the chamber. Pump shotguns, the lever rifle and the grenade launcher take one at a time. Revolvers open with A and take one bullet at a time, and close with A or a flick of the wrist. Double barrels open with A too, and a flick up closes them. Energy gadgets charge up again with A.
+
+**Russian roulette:** put one bullet in a revolver and spin it in front of the dummy. You go first, then him, until it goes off. With HURT MYSELF on, losing puts a hole through your head that you can look at in the mirror.
+
+Pistols, revolvers and rifles shoot a hole right through the dummy that you can look into. A shotgun dents him first, and the second shot goes through.
+
+The dummy talks. He is friendly when he sees you, and he cusses when you hurt him.
 
 The red suit grows a lost arm back in layers: bone, DNA, muscle, skin, fur, then the skin of the hand. The cat suit has claws and a pulse. There is a mirror to see yourself in.
 
@@ -64,6 +74,7 @@ Unity 6000.7.1f1 with Android support. Open `Assets/Scenes/Workshop.unity`.
 
 - **Iron Out > Build everything** makes the part prefabs, the player and the workshop scene again.
 - `play.sh` plays the game without a headset and checks it. `./play.sh gun,suit` runs only those checks.
+- The dummy's voice lines are in `Assets/Art/Resources/Voice/lines.txt`. `VoiceSource/make.ps1` speaks them with Windows and makes them deeper.
 - All models come from the Python files in `BlenderSource`, run with Blender 5.3.
 
 ## Credits
