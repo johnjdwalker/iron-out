@@ -29,12 +29,14 @@ public class GoreDummy : MonoBehaviour
         if (ready) return; ready = true; block = new MaterialPropertyBlock();
         home = parts[0].rb.position; homeRot = parts[0].rb.rotation; chestRel = Quaternion.Inverse(homeRot) * parts[Chest].rb.rotation;
         skinMesh = skin.sharedMesh = Instantiate(skin.sharedMesh); fleshMesh = flesh.sharedMesh = Instantiate(flesh.sharedMesh); springs = new float[parts.Length];
-        for (int i = 0; i < parts.Length; i++) { var p = parts[i]; p.rb.maxDepenetrationVelocity = 2; p.rb.solverIterations = 14; p.rb.solverVelocityIterations = 4; if (p.joint) springs[i] = p.joint.slerpDrive.positionSpring; foreach (var r in p.bones) r.enabled = false; if (p.piece) p.piece.enabled = false; }
+        for (int i = 0; i < parts.Length; i++) { var p = parts[i]; p.rb.maxDepenetrationVelocity = 2; p.rb.solverIterations = 14; p.rb.solverVelocityIterations = 4; if (p.joint) springs[i] = p.joint.slerpDrive.positionSpring; Heavy(p.rb, i <= Chest ? 1 : i == Head ? .08f : .03f); foreach (var r in p.bones) r.enabled = false; if (p.piece) p.piece.enabled = false; }
         for (int i = 0; i < organs.Length; i++) if (!organs[i].name.Contains("Eye")) organs[i].GetComponent<Renderer>().enabled = false;
         openHead.enabled = false; foreach (var x in halfR) x.enabled = false; foreach (var x in halfL) x.enabled = false; foreach (var c in chunks) c.SetActive(false);
         Push();
     }
 
+    /// <summary>Thin parts spin too easily for the physics steps, so none of them turns more easily than this.</summary>
+    static void Heavy(Rigidbody rb, float least) { var t = rb.inertiaTensor; rb.inertiaTensor = new Vector3(Mathf.Max(t.x, least), Mathf.Max(t.y, least), Mathf.Max(t.z, least)); }
     public int PartOf(Collider c) { if (jawBody && c && c.attachedRigidbody == jawBody) return Head; if (c && c.attachedRigidbody) for (int i = 0; i < parts.Length; i++) if (parts[i].rb == c.attachedRigidbody) return i; return -1; }
     Vector3 ToRest(int part, Vector3 w) => parts[part].rest.MultiplyPoint3x4(parts[part].rb.transform.InverseTransformPoint(w));
     Vector3 FromRest(int part, Vector3 r) => parts[part].rb.transform.TransformPoint(parts[part].rest.inverse.MultiplyPoint3x4(r));
@@ -288,7 +290,7 @@ public class GoreDummy : MonoBehaviour
         if (!Dead)
         {
             muscle = Mathf.MoveTowards(muscle, 1, dt * .55f); var r = parts[Pelvis].rb; float k = Mathf.Lerp(.25f, 1, muscle);
-            r.AddForce(Vector3.ClampMagnitude((home - r.position) * 5200 * k - r.linearVelocity * 420, 2600)); r.AddForce(-Physics.gravity * 34 * k * .9f); Upright(r, homeRot, 520 * k); if (!parts[Chest].cut) Upright(parts[Chest].rb, homeRot * chestRel, 380 * k);
+            r.AddForce(Vector3.ClampMagnitude((home - r.position) * 5200 * k - r.linearVelocity * 420, 2600)); r.AddForce(-Physics.gravity * 34 * k * .9f); Upright(r, homeRot, 520 * k, dt); if (!parts[Chest].cut) Upright(parts[Chest].rb, homeRot * chestRel, 380 * k, dt);
         }
         if (Mathf.Abs(noseNow - nose) > .002f) { noseNow = Mathf.Lerp(noseNow, nose, 1 - Mathf.Exp(-dt * 30)); foreach (var r in new[] { skin, flesh }) { r.SetBlendShapeWeight(0, Mathf.Max(0, noseNow) * 100); r.SetBlendShapeWeight(1, Mathf.Max(0, -noseNow) * 100); } }
         for (int i = 1; i < parts.Length; i++)
@@ -304,7 +306,12 @@ public class GoreDummy : MonoBehaviour
         }
         if (!Application.isPlaying) foreach (var r in ropes) r.Tick(dt);
     }
-    static void Upright(Rigidbody rb, Quaternion want, float k) { (want * Quaternion.Inverse(rb.rotation)).ToAngleAxis(out float a, out var ax); if (a > 180) a -= 360; if (Mathf.Abs(a) < .01f || float.IsInfinity(ax.x)) return; rb.AddTorque(Vector3.ClampMagnitude(ax * (a * Mathf.Deg2Rad * k) - rb.angularVelocity * k * .09f, 260)); }
+    /// <summary>Turns him back upright. The push is worked out for where he will be after this step, so it can never overshoot and make him shake.</summary>
+    static void Upright(Rigidbody rb, Quaternion want, float k, float dt)
+    {
+        (want * Quaternion.Inverse(rb.rotation)).ToAngleAxis(out float a, out var ax); if (a > 180) a -= 360; if (float.IsInfinity(ax.x)) { a = 0; ax = Vector3.up; } float c = k * .09f; var t = rb.inertiaTensor; float i = Mathf.Min(t.x, Mathf.Min(t.y, t.z));
+        rb.AddTorque(Vector3.ClampMagnitude((ax * (a * Mathf.Deg2Rad * k) - rb.angularVelocity * (c + k * dt)) / (1 + (c * dt + k * dt * dt) / i), 260));
+    }
     void FixedUpdate() => Tick(Time.fixedDeltaTime);
     public void CleanUp() { foreach (var r in ropes) if (r) Destroy(r.gameObject); foreach (var g in litter) if (g) Destroy(g); Destroy(gameObject); }
 }

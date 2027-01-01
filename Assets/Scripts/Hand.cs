@@ -36,13 +36,20 @@ public class Hand : MonoBehaviour
             var c = hits[k]; var p = c.ClosestPoint(Palm); float d = (p - Palm).magnitude; var gr = c.GetComponentInParent<Grab>(); if (gr) { if (!gr.locked && (gr.allow == null || gr.allow(this)) && d < bd) { bd = d; best = gr; } continue; }
             var b = c.GetComponentInParent<GoreDummy>(); if (b && d < pd) { pd = d; bodyHit = b; part = b.PartOf(c); at = p; }
         }
-        if (best) best.Take(this); else if (part >= 0) { dummy = bodyHit; dummyPart = part; dummyAt = dummy.parts[part].rb.transform.InverseTransformPoint(at); dummy.Hold(part, 1); apart = other.dummy == dummy ? Wide() : 0; if (other.dummy == dummy) other.apart = apart; Buzz(.5f, .05f); }
+        if (best) best.Take(this); else if (part >= 0) { dummy = bodyHit; dummyPart = part; dummyAt = dummy.parts[part].rb.transform.InverseTransformPoint(at); dummy.Hold(part, 1); effort = Vector3.zero; apart = other.dummy == dummy ? Wide() : 0; if (other.dummy == dummy) other.apart = apart; Buzz(.5f, .05f); }
     }
     float tearing; float Wide() => Mathf.Abs(Vector3.Dot(Palm - other.Palm, dummy.parts[GoreDummy.Chest].rb.transform.right));
     static bool Side(int p) => p <= 3 || p == 6;
     void Open() { if (held) held.Drop(this); Free(); }
     void LateUpdate() { if (eyeOf) { eyeOf.HoldEye(eye, Fingers, Rot); if (eyeOf.Nerve(eye)) Buzz(.25f, .02f); } }
     void Free() { if (eyeOf) eyeOf.DropEye(eye, Velocity); eyeOf = null; if (dummy) dummy.Hold(dummyPart, -1); dummy = null; }
+    Vector3 effort;
+    /// <summary>Draws a body part to the hand. Light parts are pulled softly enough that they never overshoot; the longer you pull, the harder it gets.</summary>
+    void Pull(Rigidbody rb, Vector3 w, Vector3 d)
+    {
+        float dt = Time.fixedDeltaTime; var t = rb.inertiaTensor; float m = 1 / (1 / rb.mass + (w - rb.worldCenterOfMass).sqrMagnitude / Mathf.Min(t.x, Mathf.Min(t.y, t.z))), k = Mathf.Min(9000, .3f * m / (dt * dt)), c = Mathf.Min(600, .6f * m / dt);
+        effort = d.magnitude > .04f ? Vector3.ClampMagnitude(effort + d * 9000 * dt, 1900) : Vector3.Lerp(effort, Vector3.zero, dt * 6); rb.AddForceAtPosition(Vector3.ClampMagnitude(d * k + effort - rb.GetPointVelocity(w) * c, 2600), w);
+    }
     float punchAgain; public float Punched { get; private set; }
     /// <summary>A fast empty hand is a punch. It counts once, then the hand has to slow down or pull back.</summary>
     void Punch()
@@ -57,6 +64,6 @@ public class Hand : MonoBehaviour
         Punch();
         if (!dummy) return; var rb = dummy.parts[dummyPart].rb; var w = rb.transform.TransformPoint(dummyAt); var d = Palm - w; if (right) { float stretch = other.dummy == dummy && Side(dummyPart) && Side(other.dummyPart) && !(dummyPart == GoreDummy.Pelvis ^ other.dummyPart == GoreDummy.Pelvis) ? Wide() - apart : 0; if (stretch > .15f) { float b = Mathf.Clamp01(stretch * 2); Buzz(b, .02f); other.Buzz(b, .02f); } tearing = stretch > .40f ? tearing + Time.fixedDeltaTime : 0; if (tearing > .35f) { tearing = 0; dummy.Split(Vector3.zero); Free(); other.Free(); Buzz(1, .3f); other.Buzz(1, .3f); return; } }   // pulling hard sideways with both hands, and keeping it up, rips him down the middle
         if (d.magnitude > .7f) { Free(); return; }
-        rb.AddForceAtPosition(Vector3.ClampMagnitude(d * 9000 - rb.GetPointVelocity(w) * 240, 2600), w); if (d.magnitude > .05f) Buzz(Mathf.Clamp01(d.magnitude * 3), .02f);
+        Pull(rb, w, d); if (d.magnitude > .05f) Buzz(Mathf.Clamp01(d.magnitude * 3), .02f);
     }
 }
