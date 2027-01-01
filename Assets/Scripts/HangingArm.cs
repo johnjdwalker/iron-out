@@ -14,7 +14,7 @@ public class HangingArm : MonoBehaviour
     void LateUpdate() { if (g.d) Follow(Time.deltaTime); else if (!on) Destroy(strap); }
     public void Follow(float dt)
     {
-        if (!on || !rb) return; Vector3 ax = on.rotation * g.axis, dn = on.rotation * g.down; float p = Mathf.Clamp01((g.cut - .5f) / .42f); var dir = (ax + dn * (.25f + .40f * p) + Vector3.down * (.35f + .95f * p)).normalized; float gap = Vector3.Dot(dir, dn); if (gap < .22f) dir = (dir + dn * (.22f - gap)).normalized;
+        if (!on || !rb) return; Vector3 ax = on.rotation * g.axis, dn = on.rotation * g.down; float p = Mathf.Clamp01((g.cut - .5f) / .42f); var dir = (ax + dn * (.40f + 1.35f * p) + Vector3.down * (.35f + .95f * p)).normalized; float gap = Vector3.Dot(dir, dn); if (gap < .22f) dir = (dir + dn * (.22f - gap)).normalized;
         if (dt > 0) { dt = Mathf.Min(dt, .03f); (Quaternion.FromToRotation(ax, dir) * Quaternion.Inverse(off)).ToAngleAxis(out float a, out var v); if (a > 180) a -= 360; if (!float.IsInfinity(v.x)) spin += v * (a * 85 * dt); spin *= Mathf.Exp(-5.5f * dt); float s = spin.magnitude; if (s > .01f) off = Quaternion.AngleAxis(s * dt, spin / s) * off; }   // it swings a little before it settles
         var hinge = on.position + on.rotation * (g.at + g.down * (deepest * .92f)); transform.SetPositionAndRotation(hinge + off * (on.position + on.rotation * p0 - hinge), off * on.rotation * q0); Stretch(hinge);
     }
