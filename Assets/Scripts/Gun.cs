@@ -31,6 +31,9 @@ public class Gun : MonoBehaviour
         if (n == "Flashlight") { lamp = new GameObject("Lamp").AddComponent<Light>(); lamp.transform.SetParent(transform, false); lamp.transform.localPosition = a.def.Center + Vector3.forward * .05f; lamp.type = LightType.Spot; lamp.range = 12; lamp.spotAngle = 42; lamp.intensity = 2.2f; }
     }
     public void AttachAll() { foreach (var a in w.attachments.ToArray()) if (a) Attach(a); }
+    static readonly RaycastHit[] line = new RaycastHit[24];
+    /// <summary>The first thing in the way that isn't the gun itself: a short gun is shorter than the run-up the ray takes.</summary>
+    bool First(Vector3 from, Vector3 dir, out RaycastHit hit) { hit = default; float d = 99; int n = Physics.RaycastNonAlloc(from, dir, line, 60, Mask, QueryTriggerInteraction.Ignore); for (int i = 0; i < n; i++) if (line[i].distance < d && !line[i].collider.transform.IsChildOf(transform)) { d = line[i].distance; hit = line[i]; } return d < 99; }
     public void Shoot(Hand h)
     {
         rounds--; next = Time.time + 60 / D.rpm; if (D.pump) { racked = false; flick = 0; } else if (D.action != "Cylinder") Shell(); slide = 1; if (D.action == "Cylinder") turnLeft += 60; var m = Muzzle; var f = transform.forward; float k = (foregrip ? .72f : 1) * (quiet ? .85f : 1); w.grab.Kick(D.recoil[0] * .42f * k, D.recoil[1] * 42 * k); if (h) h.Buzz(Mathf.Clamp01(.45f + D.recoil[1] / 15), .07f); if (w.grab.second) w.grab.second.Buzz(.4f, .05f);
@@ -42,7 +45,7 @@ public class Gun : MonoBehaviour
         float spread = D.spread * (dot ? .6f : 1);
         for (int q = 0; q < D.pellets; q++)
         {
-            var dir = Quaternion.AngleAxis(Random.Range(0, 360f), f) * Quaternion.AngleAxis(Random.Range(0, spread) * (D.pellets > 1 ? 1 : .5f), transform.up) * f; if (!Physics.Raycast(m - f * .1f, dir, out var hit, 60, Mask, QueryTriggerInteraction.Ignore)) continue; if (hit.collider.transform.IsChildOf(transform)) continue;
+            var dir = Quaternion.AngleAxis(Random.Range(0, 360f), f) * Quaternion.AngleAxis(Random.Range(0, spread) * (D.pellets > 1 ? 1 : .5f), transform.up) * f; if (!First(m - f * .1f, dir, out var hit)) continue;
             if (q % 3 == 0) Fx.I.Line(m, hit.point, new Color(1.2f, .9f, .5f, .5f), .004f, .05f, false); float fall = D.pellets > 1 ? Mathf.Clamp(1.25f - hit.distance / 9, .3f, 1) : 1; Weapon.Harmful(hit.collider, hit.point, hit.normal, dir, D.damage * fall, D.pellets > 1 ? 2.3f * fall : D.damage * .28f, D.pellets > 1 ? Harm.Pellet : Harm.Bullet, D.pellets > 1 ? .016f : D.name == "Rifle" ? .017f : .013f, true); if (D.fire == "nail") Nail(hit, dir);
         }
     }
