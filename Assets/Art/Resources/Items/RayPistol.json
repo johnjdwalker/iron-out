@@ -1,0 +1,127 @@
+{
+ "name": "RayPistol",
+ "title": "RETRO RAY GUN",
+ "parts": [
+  {
+   "name": "Body",
+   "label": "RAY GUN BODY",
+   "center": [
+    -0.0,
+    0.0012377426028251648,
+    -0.002121448516845703
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": false,
+   "base": true,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    0.0012377426028251648,
+    -0.002121448516845703
+   ]
+  },
+  {
+   "name": "Barrel",
+   "label": "RING EMITTER",
+   "center": [
+    -0.0,
+    0.029999999329447746,
+    0.12699999660253525
+   ],
+   "weld": [
+    0.0,
+    0.044,
+    0.064,
+    0.0,
+    0.016,
+    0.064
+   ],
+   "hot": false,
+   "gadget": false,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    0.029999999329447746,
+    0.12699999660253525
+   ]
+  },
+  {
+   "name": "Cell",
+   "label": "RAY CELL",
+   "center": [
+    -0.0,
+    0.03000000026077032,
+    -0.011999999638646841
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.04,
+    0.03,
+    -0.012
+   ]
+  },
+  {
+   "name": "Button",
+   "label": "RAY SWITCH",
+   "center": [
+    -0.0,
+    0.06599999777972698,
+    0.029999999329447746
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.0,
+    0.074,
+    0.03
+   ]
+  }
+ ],
+ "wires": [
+  "Cell",
+  "Button"
+ ],
+ "kind": "gun",
+ "pellets": 1,
+ "spread": 0.3,
+ "auto": false,
+ "mass": 0.8,
+ "damage": 26,
+ "recoil": [
+  1.2,
+  2.6
+ ],
+ "rpm": 260,
+ "rounds": 99,
+ "fire": "energy",
+ "colors": [
+  "Red",
+  "Silver"
+ ],
+ "grip": [
+  0,
+  -0.038,
+  -0.014
+ ],
+ "muzzle": [
+  0,
+  0.03,
+  0.198
+ ],
+ "support": [
+  0,
+  -0.05,
+  0
+ ],
+ "action": "",
+ "travel": 0
+}

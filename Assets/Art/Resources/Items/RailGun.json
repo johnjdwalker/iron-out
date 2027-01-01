@@ -1,0 +1,130 @@
+{
+ "name": "RailGun",
+ "title": "RAIL GUN",
+ "parts": [
+  {
+   "name": "Body",
+   "label": "RAIL BODY",
+   "center": [
+    -0.0,
+    -0.02705288678407669,
+    -0.06050000339746475
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": false,
+   "base": true,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    -0.02705288678407669,
+    -0.06050000339746475
+   ]
+  },
+  {
+   "name": "Barrel",
+   "label": "TWIN RAILS",
+   "center": [
+    -0.0,
+    0.02199999988079071,
+    0.3700000122189522
+   ],
+   "weld": [
+    0.014,
+    0.05,
+    0.145,
+    -0.014,
+    0.05,
+    0.145,
+    0.0,
+    -0.008,
+    0.145
+   ],
+   "hot": false,
+   "gadget": false,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    0.02199999988079071,
+    0.3700000122189522
+   ]
+  },
+  {
+   "name": "Coil",
+   "label": "CHARGE COIL",
+   "center": [
+    -1.109205186367035e-06,
+    0.0659860149025917,
+    -0.004999998956918716
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.0,
+    0.086,
+    0.05
+   ]
+  },
+  {
+   "name": "Cell",
+   "label": "POWER CELL",
+   "center": [
+    -0.0,
+    0.02400000032503158,
+    -0.16999999433755875
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.038,
+    0.024,
+    -0.17
+   ]
+  }
+ ],
+ "wires": [
+  "Cell",
+  "Coil"
+ ],
+ "kind": "gun",
+ "pellets": 1,
+ "spread": 0.02,
+ "auto": false,
+ "mass": 5.4,
+ "damage": 96,
+ "recoil": [
+  7,
+  11
+ ],
+ "rpm": 70,
+ "rounds": 12,
+ "fire": "rail",
+ "colors": [
+  "White",
+  "Blue"
+ ],
+ "grip": [
+  0,
+  -0.056,
+  -0.036
+ ],
+ "muzzle": [
+  0,
+  0.022,
+  0.612
+ ],
+ "support": [
+  0,
+  -0.016,
+  0.26
+ ],
+ "action": "",
+ "travel": 0
+}
