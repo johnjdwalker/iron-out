@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>Shooting: every shot is traced from the barrel, kicks the gun back, throws a shell out and hurts what it hits.</summary>
 public class Gun : MonoBehaviour
 {
-    public static int Mask => LayerMask.GetMask("Default", "Dummy", "Grab", "Debris"); public Weapon w; public int rounds; public bool quiet, dot, foregrip, light_; public readonly List<string> on = new List<string>(); float next, reload, slide, flick; bool racked = true, pulled; Transform bolt; Vector3 boltAt; Light lamp; Transform mag; Vector3 magAt; bool bWas; float pumpMin; ItemDef D => w.def;
+    public static int Mask => LayerMask.GetMask("Default", "Dummy", "Grab", "Debris"); public Weapon w; public int rounds; public bool quiet, dot, foregrip, light_; public readonly List<string> on = new List<string>(); float next, reload, slide, flick; bool racked = true, pulled; Transform bolt; Vector3 boltAt; Light lamp; Transform mag; Vector3 magAt; bool bWas; float pumpMin, spin, turnLeft; ItemDef D => w.def;
     public void Begin(Weapon x)
     {
         w = x; rounds = D.rounds; var b = string.IsNullOrEmpty(D.action) ? null : x.parts.Find(p => p.def.name == D.action); if (b) { bolt = b.transform; boltAt = bolt.localPosition; } var m = x.parts.Find(p => p.def.name == "Magazine"); if (m) { mag = m.transform; magAt = mag.localPosition; }
@@ -17,13 +17,13 @@ public class Gun : MonoBehaviour
         for (int k = w.attachments.Count - 1; k >= 0; k--) { var a = w.attachments[k]; if (!a) { w.attachments.RemoveAt(k); continue; } if (a.onShelf) continue; if ((a.transform.position - transform.TransformPoint(a.def.Center)).magnitude < (a.grab.Held ? .05f : .12f)) Attach(a); }
         if (reload > 0 && (reload -= dt) <= 0) { rounds = D.rounds; racked = true; Sfx.Play(Snd.Rack, transform.position); } var h = w.grab.main; if (!h) { pulled = false; return; }
         if (h.ADown && reload <= 0 && rounds < D.rounds) { reload = 1.1f; Sfx.Play(Snd.Click, transform.position); } if (h.buttonB && !bWas && lamp) { lamp.enabled = !lamp.enabled; Sfx.Play(Snd.Click, transform.position, .5f); } bWas = h.buttonB;
-        if (D.pump) Pump(h, dt); bool t = h.trigger > .55f; if (t && (!pulled || D.auto) && Time.time >= next && reload <= 0) { if (rounds <= 0) { if (!pulled) { Sfx.Play(Snd.Empty, transform.position); h.Buzz(.2f, .02f); } } else if (racked) Shoot(h); } pulled = t;
+        if (D.pump) Pump(h, dt); if (D.fire == "web") return; if (D.heavy) { spin = Mathf.MoveTowards(spin, h.trigger > .2f ? 1 : 0, dt * 1.8f); bolt.Rotate(0, 0, spin * 1500 * dt, Space.Self); if (spin > .1f) h.Buzz(spin * .25f, .02f); } if (D.action == "Cylinder" && turnLeft > 0) { float a = Mathf.Min(turnLeft, dt * 420); turnLeft -= a; bolt.Rotate(0, 0, a, Space.Self); } bool t = h.trigger > .55f; if (t && (!pulled || D.auto) && Time.time >= next && reload <= 0 && (!D.heavy || spin > .7f)) { if (rounds <= 0) { if (!pulled) { Sfx.Play(Snd.Empty, transform.position); h.Buzz(.2f, .02f); } } else if (racked) Shoot(h); } pulled = t;
     }
     /// <summary>Slide the front hand back and forward, or let go and it pumps itself, slower.</summary>
     void Pump(Hand h, float dt)
     {
-        float s = 0; if (w.grab.second) { s = Mathf.Clamp01((D.support[2] - transform.InverseTransformPoint(w.grab.second.Palm).z) / D.travel); } else if (!racked) { flick += dt; s = Mathf.Sin(Mathf.Clamp01((flick - .25f) / .45f) * Mathf.PI); }
-        if (bolt) bolt.localPosition = boltAt + Vector3.back * s * D.travel; if (racked) { pumpMin = 0; return; } if (s > .65f && pumpMin < .65f) { pumpMin = 1; Shell(); Sfx.Play(Snd.Rack, transform.position); h.Buzz(.4f, .04f); } if (pumpMin > .65f && s < .25f || !w.grab.second && flick > .75f) { racked = true; Sfx.Play(Snd.Click, transform.position); }
+        float s = 0; if (w.grab.second && !D.bolt) { s = Mathf.Clamp01((D.support[2] - transform.InverseTransformPoint(w.grab.second.Palm).z) / D.travel); } else if (!racked) { flick += dt; s = Mathf.Sin(Mathf.Clamp01((flick - .25f) / .45f) * Mathf.PI); }
+        if (bolt) bolt.localPosition = boltAt + Vector3.back * s * D.travel; if (bolt && D.action == "Loop") bolt.localRotation = Quaternion.Euler(s * 38, 0, 0); if (racked) { pumpMin = 0; return; } if (s > .65f && pumpMin < .65f) { pumpMin = 1; Shell(); Sfx.Play(Snd.Rack, transform.position); h.Buzz(.4f, .04f); } if (pumpMin > .65f && s < .25f || (!w.grab.second || D.bolt) && flick > .75f) { racked = true; Sfx.Play(Snd.Click, transform.position); }
     }
     void Attach(BuildPart a)
     {
@@ -33,8 +33,11 @@ public class Gun : MonoBehaviour
     public void AttachAll() { foreach (var a in w.attachments.ToArray()) if (a) Attach(a); }
     public void Shoot(Hand h)
     {
-        rounds--; next = Time.time + 60 / D.rpm; if (D.pump) { racked = false; flick = 0; } else Shell(); slide = 1; var m = Muzzle; var f = transform.forward; float k = (foregrip ? .72f : 1) * (quiet ? .85f : 1); w.grab.Kick(D.recoil[0] * .42f * k, D.recoil[1] * 42 * k); if (h) h.Buzz(Mathf.Clamp01(.45f + D.recoil[1] / 15), .07f); if (w.grab.second) w.grab.second.Buzz(.4f, .05f);
-        Sfx.Play(quiet ? Snd.Quiet : D.pump ? Snd.Boom : Snd.Shot, m, quiet ? .55f : 1, D.name == "Pistol" ? 1.15f : D.name == "SMG" ? 1.25f : 1); if (!quiet) { Fx.I.Flash(m, new Color(1, .75f, .4f), 9); Fx.I.Puff(m, f * 1.5f, new Color(2.2f, 1.3f, .5f), D.pump ? .22f : .13f, .05f); } Fx.I.Puff(m, f * .6f + Vector3.up * .15f, new Color(.16f, .16f, .17f), .12f, .5f); Fx.I.Sparks(m, f, quiet ? 1 : 5, new Color(1.6f, 1, .5f), 5);
+        rounds--; next = Time.time + 60 / D.rpm; if (D.pump) { racked = false; flick = 0; } else if (D.action != "Cylinder") Shell(); slide = 1; if (D.action == "Cylinder") turnLeft += 60; var m = Muzzle; var f = transform.forward; float k = (foregrip ? .72f : 1) * (quiet ? .85f : 1); w.grab.Kick(D.recoil[0] * .42f * k, D.recoil[1] * 42 * k); if (h) h.Buzz(Mathf.Clamp01(.45f + D.recoil[1] / 15), .07f); if (w.grab.second) w.grab.second.Buzz(.4f, .05f);
+        Sfx.Play(quiet ? Snd.Quiet : D.pellets > 1 || D.bolt && D.damage > 60 ? Snd.Boom : Snd.Shot, m, quiet ? .55f : 1, D.name == "Pistol" ? 1.15f : D.name == "SMG" ? 1.25f : 1); if (!quiet && D.fire != "energy" && D.fire != "shock") { Fx.I.Flash(m, new Color(1, .75f, .4f), 9); Fx.I.Puff(m, f * 1.5f, new Color(2.2f, 1.3f, .5f), D.pump ? .22f : .13f, .05f); } Fx.I.Puff(m, f * .6f + Vector3.up * .15f, new Color(.16f, .16f, .17f), .12f, .5f); Fx.I.Sparks(m, f, quiet ? 1 : 5, new Color(1.6f, 1, .5f), 5);
+        if (D.fire == "grenade") { Shot.Fire(Shot.Kind.Grenade, m, f * 15 + Vector3.up * .8f, D.damage, Color.white, transform); return; }
+        if (D.fire == "energy") { var ec = D.name == "Scepter" ? new Color(.3f, .7f, 3) : new Color(3, .7f, .15f); Shot.Fire(Shot.Kind.Energy, m, f * 26, D.damage, ec, transform); Sfx.Play(Snd.Blast, m, .8f, D.name == "Scepter" ? 1 : 1.5f); return; }
+        if (D.fire == "shock") { var c = new[] { new Color(2, .3f, 3), new Color(.3f, .8f, 3), new Color(3, .3f, .2f), new Color(3, 1.2f, .2f), new Color(.3f, 3, .5f), new Color(3, 2, .3f) }; for (int q = 0; q < 6; q++) Fx.I.Line(m, m + (f + Random.insideUnitSphere * .3f) * 3.2f, c[q], .03f, .28f, true); for (int q = 0; q < 18; q++) Fx.I.Puff(m + f * .2f, (f + Random.insideUnitSphere * .45f) * 7, c[q % 6], .16f, .35f); Fx.I.Flash(m, c[0], 22); Sfx.Play(Snd.Thunder, m); Boom.Push(m - f * .25f, 4.2f, D.damage, 55, f, transform); return; }
         float spread = D.spread * (dot ? .6f : 1);
         for (int q = 0; q < D.pellets; q++)
         {
@@ -44,6 +47,6 @@ public class Gun : MonoBehaviour
     }
     void Shell()
     {
-        if (D.eject == null || D.eject.Length < 3) return; var g = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(g.GetComponent<Collider>()); g.name = "Shell"; g.layer = LayerMask.NameToLayer("Debris"); g.transform.position = transform.TransformPoint(PartDef.V(D.eject, 0)); g.transform.rotation = transform.rotation * Quaternion.Euler(90, 0, 0); float s = D.pump ? .018f : .009f; g.transform.localScale = new Vector3(s, D.pump ? .03f : .013f, s); g.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>(D.pump ? "ShellRed" : "ShellBrass"); g.AddComponent<BoxCollider>(); var r = g.AddComponent<Rigidbody>(); r.mass = .01f; r.linearVelocity = transform.right * Random.Range(1.4f, 2.2f) + transform.up * Random.Range(.8f, 1.6f); r.angularVelocity = Random.insideUnitSphere * 25; Destroy(g, 6);
+        if (D.eject == null || D.eject.Length < 3) return; var g = GameObject.CreatePrimitive(PrimitiveType.Cylinder); Destroy(g.GetComponent<Collider>()); g.name = "Shell"; g.layer = LayerMask.NameToLayer("Debris"); g.transform.position = transform.TransformPoint(PartDef.V(D.eject, 0)); g.transform.rotation = transform.rotation * Quaternion.Euler(90, 0, 0); bool big = D.pellets > 1; float s = big ? .018f : .009f; g.transform.localScale = new Vector3(s, big ? .03f : .013f, s); g.GetComponent<Renderer>().sharedMaterial = Resources.Load<Material>(big ? "ShellRed" : "ShellBrass"); g.AddComponent<BoxCollider>(); var r = g.AddComponent<Rigidbody>(); r.mass = .01f; r.linearVelocity = transform.right * Random.Range(1.4f, 2.2f) + transform.up * Random.Range(.8f, 1.6f); r.angularVelocity = Random.insideUnitSphere * 25; Destroy(g, 6);
     }
 }

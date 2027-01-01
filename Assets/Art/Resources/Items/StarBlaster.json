@@ -1,0 +1,127 @@
+{
+ "name": "StarBlaster",
+ "title": "STAR BLASTER",
+ "parts": [
+  {
+   "name": "Body",
+   "label": "BLASTER BODY",
+   "center": [
+    -0.0,
+    -0.024138502776622772,
+    0.027369126677513123
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": false,
+   "base": true,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    -0.024138502776622772,
+    0.027369126677513123
+   ]
+  },
+  {
+   "name": "Barrel",
+   "label": "DOUBLE BARREL",
+   "center": [
+    -0.0,
+    0.018000000389292836,
+    0.15729999914765358
+   ],
+   "weld": [
+    0.0,
+    0.04,
+    0.106,
+    0.0,
+    -0.004,
+    0.106
+   ],
+   "hot": false,
+   "gadget": false,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    0.018000000389292836,
+    0.15729999914765358
+   ]
+  },
+  {
+   "name": "Cell",
+   "label": "ENERGY CELL",
+   "center": [
+    -0.0,
+    0.019999999436549842,
+    0.03000000026077032
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.022,
+    0.02,
+    0.03
+   ]
+  },
+  {
+   "name": "Button",
+   "label": "BUTTON",
+   "center": [
+    -0.0,
+    0.05199999921023846,
+    0.06599999777972698
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.0,
+    0.058,
+    0.066
+   ]
+  }
+ ],
+ "wires": [
+  "Cell",
+  "Button"
+ ],
+ "kind": "gun",
+ "pellets": 1,
+ "spread": 0.6,
+ "auto": false,
+ "mass": 1.1,
+ "damage": 24,
+ "recoil": [
+  1.6,
+  3.4
+ ],
+ "rpm": 330,
+ "rounds": 99,
+ "fire": "energy",
+ "colors": [
+  "Silver",
+  "Red"
+ ],
+ "grip": [
+  0,
+  -0.05,
+  -0.018
+ ],
+ "muzzle": [
+  0,
+  0.018,
+  0.22
+ ],
+ "support": [
+  0,
+  -0.05,
+  0
+ ],
+ "action": "",
+ "travel": 0
+}

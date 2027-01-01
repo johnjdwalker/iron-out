@@ -1,0 +1,128 @@
+{
+ "name": "GrenadeLauncher",
+ "title": "GRENADE LAUNCHER",
+ "parts": [
+  {
+   "name": "Body",
+   "label": "LAUNCHER BODY",
+   "center": [
+    -0.0,
+    -0.031130369752645493,
+    0.040266167372465134
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": false,
+   "base": true,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    -0.031130369752645493,
+    0.040266167372465134
+   ]
+  },
+  {
+   "name": "Cylinder",
+   "label": "SIX SHOT DRUM",
+   "center": [
+    -0.0,
+    0.0040000006556510925,
+    0.039000000804662704
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    0.0040000006556510925,
+    0.039000000804662704
+   ]
+  },
+  {
+   "name": "Barrel",
+   "label": "FAT BARREL",
+   "center": [
+    -0.0,
+    -0.005920957773923874,
+    0.2195499949157238
+   ],
+   "weld": [
+    0.0,
+    0.052,
+    0.112,
+    0.018,
+    0.02,
+    0.116
+   ],
+   "hot": false,
+   "gadget": false,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    -0.005920957773923874,
+    0.2195499949157238
+   ]
+  },
+  {
+   "name": "Stock",
+   "label": "LAUNCHER STOCK",
+   "center": [
+    -0.0,
+    -0.02270384132862091,
+    -0.16424999944865704
+   ],
+   "weld": [
+    0.0,
+    0.044,
+    -0.062
+   ],
+   "hot": false,
+   "gadget": false,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    -0.02270384132862091,
+    -0.16424999944865704
+   ]
+  }
+ ],
+ "wires": [],
+ "kind": "gun",
+ "pellets": 1,
+ "spread": 0.4,
+ "auto": false,
+ "mass": 4.4,
+ "damage": 70,
+ "recoil": [
+  6,
+  11
+ ],
+ "rpm": 110,
+ "rounds": 6,
+ "fire": "grenade",
+ "colors": [
+  "Green",
+  "Black"
+ ],
+ "grip": [
+  0,
+  -0.078,
+  -0.066
+ ],
+ "muzzle": [
+  0,
+  0.035,
+  0.335
+ ],
+ "support": [
+  0,
+  -0.025,
+  0.188
+ ],
+ "action": "Cylinder",
+ "travel": 0
+}

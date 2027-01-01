@@ -1,0 +1,124 @@
+{
+ "name": "WebBlaster",
+ "title": "WEB BLASTER",
+ "parts": [
+  {
+   "name": "Body",
+   "label": "WEB BODY",
+   "center": [
+    -0.0,
+    -0.03432261943817139,
+    0.030000001192092896
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": false,
+   "base": true,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    -0.03432261943817139,
+    0.030000001192092896
+   ]
+  },
+  {
+   "name": "Nozzle",
+   "label": "WEB NOZZLE",
+   "center": [
+    -0.0,
+    0.01399944443255663,
+    0.13806261122226715
+   ],
+   "weld": [
+    0.0,
+    0.032,
+    0.108
+   ],
+   "hot": false,
+   "gadget": false,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    -0.0,
+    0.01399944443255663,
+    0.13806261122226715
+   ]
+  },
+  {
+   "name": "Tanks",
+   "label": "WEB FLUID",
+   "center": [
+    -0.0,
+    0.03800000064074993,
+    0.019999999552965164
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.0,
+    0.048,
+    0.02
+   ]
+  },
+  {
+   "name": "Button",
+   "label": "BUTTON",
+   "center": [
+    -0.0,
+    0.03500000014901161,
+    -0.029999999329447746
+   ],
+   "weld": [],
+   "hot": false,
+   "gadget": true,
+   "base": false,
+   "attach": false,
+   "terminal": [
+    0.0,
+    0.042,
+    -0.03
+   ]
+  }
+ ],
+ "wires": [
+  "Button",
+  "Tanks"
+ ],
+ "kind": "gun",
+ "pellets": 1,
+ "spread": 0,
+ "auto": false,
+ "mass": 0.8,
+ "damage": 6,
+ "recoil": [
+  0.6,
+  1.2
+ ],
+ "rpm": 200,
+ "rounds": 99,
+ "fire": "web",
+ "colors": [
+  "Red",
+  "Blue"
+ ],
+ "grip": [
+  0,
+  -0.045,
+  -0.01
+ ],
+ "muzzle": [
+  0,
+  0.014,
+  0.175
+ ],
+ "support": [
+  0,
+  -0.045,
+  0
+ ],
+ "action": "",
+ "travel": 0
+}

@@ -1,6 +1,27 @@
 # Iron Out
 
+[![Download the game](download.svg)](https://github.com/johnjdwalker/iron-out/releases/latest/download/IronOut.apk)
+
+# [⬇ Tap here to download the game (IronOut.apk)](https://github.com/johnjdwalker/iron-out/releases/latest/download/IronOut.apk)
+
+For Meta Quest 3S. Open this page in the headset's browser, tap the red button, then follow the install steps below.
+
 A single-player VR workshop game for Quest. Build shields, hammers, guns, blades and powered suits by hand, then try them on the practice dummy.
+
+## Install or update it on the headset
+
+1. Turn on developer mode for the headset in the Meta Horizon phone app.
+2. In the headset's browser, download [IronOut.apk](https://github.com/johnjdwalker/iron-out/releases/latest/download/IronOut.apk).
+3. Open the **Files** app, go to **Downloads**, and open the file with the package installer. It installs the game, or updates it if you already have it.
+4. Open **Library > Unknown Sources > Iron Out**.
+
+If that doesn't work, use a computer: plug the headset in with a USB-C data cable, choose **Allow** when the headset asks about USB debugging, and install the file with [SideQuest](https://sidequestvr.com) or Meta Quest Developer Hub.
+
+## What you can build
+
+- **Hero gear:** star shield, thunder hammer, axe, two powered suits, web blaster, gem gauntlet, hero bow, steel claws, jungle spear, star scepter, star blaster, titan sword, shock baton and orb bomb.
+- **Guns:** 21 of them, from pistols and a revolver to a sniper, a minigun and a grenade launcher. Most go together from 3 to 5 parts, and many take a suppressor, red dot, foregrip or flashlight.
+- **Blades and clubs:** knife, katana and spiked bat.
 
 ## Playing
 
@@ -13,7 +34,14 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | Reload | A / X while holding a gun |
 | Gun flashlight | B / Y |
 | Turn | Right stick |
-| Call back a thrown shield, hammer or axe | Empty hand: hold grip + trigger |
+| Web blaster | Hold the trigger: loose things come to you, walls pull you |
+| Hero bow | Take the string with the other hand, pull back, let go |
+| Orb bomb | Trigger lights it, then throw it |
+| Punch the dummy | Swing an empty hand. He bruises, then the same spot opens up, and enough hits drop him |
+| Move his loose jaw | Shoot his jaw from the side, then push it up or down with the gun. Without the jaw you can see his vocal cords |
+| Pull out the dummy's eye | Grip with your fingers on it, and pull |
+| Skip to the next kind of build | NEXT KIND button |
+| Call back a thrown shield, hammer, axe or spear | Empty hand: hold grip + trigger |
 | Suit, right hand beam | Right grip + A |
 | Suit, left hand beam | Left grip + X |
 | Suit, chest beam | Both grips + A |
