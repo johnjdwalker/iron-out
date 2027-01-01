@@ -90,7 +90,7 @@ public class Weapon : MonoBehaviour
     Hand thrower; float back, autoHold; bool auto;
     // ------------------------------------------------------------ sawing
     Saw saw; float sawAgain, bladeTop = -99; public Saw Cutting => saw; Vector3 Sawing(Vector3 pos, Quaternion rot) { if (saw == null) return pos; Edge(out var a, out var b); return saw.Guide(pos, rot, a, b); }
-    void EndSaw() { if (saw == null) return; if (saw.g.d) { passing = saw.g.d; clearAt = Time.time + .1f; } saw = null; sawAgain = Time.time + .25f; hitAgain = Time.time + .2f; }
+    void EndSaw() { if (saw == null) return; if (saw.g.d) { passing = saw.g.d; clearAt = Time.time + .1f; } else if (saw.g.meat) Ghost(saw.g.meat, false); saw = null; sawAgain = Time.time + .25f; hitAgain = Time.time + .2f; }
     void Dull(GoreDummy d) { if (d) d.Note(d.lastHit.StartsWith("BRUISED") ? "TOO DULL, BRUISED\nSHARPEN IT" : "TOO DULL\nSHARPEN IT"); Shop.I.Say("That blade is dull! Hold the edge on the GRINDER until it says RAZOR SHARP."); }
     /// <summary>The two ends of the cutting edge.</summary>
     void Edge(out Vector3 a, out Vector3 b) { var e = def.EdgeAt; if (def.kind is "blade" && bladeTop > bladeLow) { a = new Vector3(e.x, bladeLow + .012f, e.z); b = new Vector3(e.x, bladeTop - .03f, e.z); } else { a = e + Vector3.down * .11f; b = e + Vector3.up * .11f; } }
@@ -99,7 +99,7 @@ public class Weapon : MonoBehaviour
     public bool Pointed => grab && def.edge && def.tip != null && def.tip.Length > 2 && sharp > .45f; public Vector3 Tip => transform.TransformPoint(tipAt); Vector3 Axis => transform.TransformDirection(new Vector3(0, tipAt.y - low, 0)).normalized; public Vector3 Butt => transform.TransformPoint(new Vector3(0, low, 0));
     void Measure() { low = 9; bladeLow = 9; foreach (var p in parts) { var b = p.model.GetComponent<MeshFilter>().sharedMesh.bounds; low = Mathf.Min(low, b.min.y); if (p.def.name.StartsWith("Blade") || p.def.name == "Point") { bladeLow = Mathf.Min(bladeLow, b.min.y); bladeTop = Mathf.Max(bladeTop, b.max.y); } } if (bladeLow > 8) bladeLow = -99; tipAt = PartDef.V(def.tip, 0); }
     /// <summary>While the blade is in him the two don't bump, so nothing gets pushed around.</summary>
-    void Ghost(GoreDummy d, bool on) { foreach (var b in d.GetComponentsInChildren<Collider>()) { if (b.transform.IsChildOf(transform)) continue; foreach (var a in GetComponentsInChildren<Collider>()) if (a.enabled && b.enabled) Physics.IgnoreCollision(a, b, on); } }
+    void Ghost(Component d, bool on) { foreach (var b in d.GetComponentsInChildren<Collider>()) { if (b.transform.IsChildOf(transform)) continue; foreach (var a in GetComponentsInChildren<Collider>()) if (a.enabled && b.enabled) Physics.IgnoreCollision(a, b, on); } }
     bool Overlaps(GoreDummy d)
     {
         foreach (var b in d.GetComponentsInChildren<Collider>()) { if (!b.enabled || b.transform.IsChildOf(transform) || b.GetComponentInParent<Weapon>()) continue; foreach (var a in GetComponentsInChildren<Collider>()) if (a.enabled && a.bounds.Intersects(b.bounds) && Physics.ComputePenetration(a, a.transform.position, a.transform.rotation, b, b.transform.position, b.transform.rotation, out _, out _)) return true; } return false;
@@ -108,7 +108,7 @@ public class Weapon : MonoBehaviour
     {
         if (passing && !inside && Time.time > clearAt) { if (Overlaps(passing)) clearAt = Time.time + .08f; else { Ghost(passing, false); passing = null; } }   // only once it is really out of him
         var tip = Tip; var mv = (tip - lastPoint) / dt; lastPoint = tip; if (mv.magnitude > 40) mv = Vector3.zero; tipSpeed = Vector3.Lerp(tipSpeed, mv, .6f); if (inside) { Stay(tip, dt); return; }
-        if (saw != null) { if (saw.Over || !grab.Held) EndSaw(); return; } if (grab.Held && !Claw && def.edge && def.kind is "blade" or "axe" && Time.time > sawAgain && speed.magnitude < 1.5f) { Edge(out var e0, out var e1); saw = Saw.Try(this, transform.TransformPoint(e0), transform.TransformPoint(e1)); if (saw != null) { if (sharp < .45f) { Dull(saw.g.d); saw = null; sawAgain = Time.time + 1; } else { if (saw.g.d) Ghost(saw.g.d, true); return; } } }
+        if (saw != null) { if (saw.Over || !grab.Held) EndSaw(); return; } if (grab.Held && !Claw && def.edge && def.kind is "blade" or "axe" && Time.time > sawAgain && speed.magnitude < 1.5f) { Edge(out var e0, out var e1); saw = Saw.Try(this, transform.TransformPoint(e0), transform.TransformPoint(e1)); if (saw != null) { if (sharp < .45f) { Dull(saw.g.d); saw = null; sawAgain = Time.time + 1; } else { if (saw.g.d) Ghost(saw.g.d, true); else if (saw.g.meat) Ghost(saw.g.meat, true); return; } } }
         if (!Pointed || !(grab.Held || flying > 0)) return; var ax = Axis; float along = Vector3.Dot(mv, ax); if (along < .45f || along < mv.magnitude * .55f) return;
         if (Physics.Raycast(tip - ax * .05f, ax, out var h, .075f + along * dt * 1.7f, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore)) { var d = h.collider.GetComponentInParent<GoreDummy>(); if (d) Enter(d, d.PartOf(h.collider), h.point, ax, along); }
     }

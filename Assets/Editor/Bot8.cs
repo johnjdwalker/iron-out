@@ -46,6 +46,35 @@ public static partial class Bot
     }
     static IEnumerator Tap(Action<bool> b) { b(true); yield return Wait(.05f); b(false); yield return Wait(.12f); }
     /// <summary>One bullet, a spin, and then your turn and his turn until it goes off.</summary>
+    static IEnumerator Slices()
+    {
+        bool was = Settings.SelfHurt; Settings.SelfHurt = true; PlayerLife.I.Heal(); Meat.Clear(); yield return NewDummy(); yield return Arm("Knife"); var w = S.last; w.sharp = 1; Go(new Vector3(0, 0, -1.2f), new Vector3(0, 0, 3)); yield return Wait(.1f); var fwd = P.transform.forward; var rt = P.transform.right; L.grip = 0; yield return Reach(L, P.head.position + fwd * .36f - rt * .02f + Vector3.down * .30f, Quaternion.LookRotation(rt + fwd * .5f)); yield return Wait(.2f); var life = PlayerLife.I;
+        Vector3 Dir(int k) => life.Seat(k).rotation * Saw.Limb(k); Vector3 Y(int k) { var d = Dir(k).normalized; var y = Vector3.Cross(d, Vector3.up).normalized; return Vector3.Dot(y, fwd) > 0 ? y : -y; } int n0 = 0; yield return Wait(.1f);
+        // slice after slice: fingers, hand, and up the forearm into the upper arm
+        foreach (var (part, u) in new[] { (8, .60f), (8, .25f), (7, .80f), (7, .60f), (7, .40f), (6, .70f) })
+        {
+            Vector3 Spot() => life.Seat(part).position + Dir(part) * u; LookAt(Spot()); n0 = Meat.All.Count; string q = $"c_slice{part}{u * 100:0}"; var way = part == 6 ? Vector3.ProjectOnPlane(rt, Dir(6)).normalized : Vector3.down; yield return SawIt(w, Spot, () => part == 6 ? Vector3.Cross(Dir(6).normalized, way) * Mathf.Sign(Vector3.Dot(Vector3.Cross(Dir(6), way), fwd)) : Y(part), way, () => Meat.All.Count > n0 && life.Hanging(L) == null, q, () => (P.head.position + rt * .05f, Spot()), .05f, false);
+            Check(life.Lost(L) && (life.From(1) == part || life.From(1) == part + 1), $"cut at {part} {u:0.00}: {Meat.All.Count} pieces, {life.hp:0} hp, downs {life.downs}, from {life.From(1)} lost {life.Lost(L)}"); yield return Reach(R, R.Palm + Vector3.up * .15f, R.tracked.rotation, .15f); yield return Wait(.3f); Pic(q + "_eye", P.head.position, Spot(), 50, 900, 900);
+        }
+        yield return Wait(1f); LookAt(P.head.position + fwd * .35f + Vector3.down * .8f); Pic("c_slices_floor", P.head.position, P.head.position + fwd * .35f + Vector3.down * .8f, 60, 1100, 900); Check(Meat.All.Count == 6, $"{Meat.All.Count} slices lie on the floor"); foreach (var m in Meat.All) Check(m.transform.position.y > -.02f && m.transform.position.y < .4f, $"  {m.segs.Count} part(s), {m.rb.mass:0.0} kg, {m.transform.position.y:0.00} m up");
+        yield return Reach(R, P.head.position + rt * .5f, R.tracked.rotation, .3f); R.grip = 0; yield return Wait(.1f); life.Heal(); Meat.Clear(); yield return Wait(.2f);
+        // only the hand
+        yield return Arm("Knife"); w = S.last; w.sharp = 1; Go(new Vector3(0, 0, -1.2f), new Vector3(0, 0, 3)); yield return Wait(.1f); yield return Reach(L, P.head.position + fwd * .36f - rt * .02f + Vector3.down * .30f, Quaternion.LookRotation(rt + fwd * .5f)); yield return Wait(.2f); { Vector3 Spot() => life.Seat(8).position + Dir(8) * .35f; LookAt(Spot()); yield return SawIt(w, Spot, () => Y(8), Vector3.down, () => life.Lost(L) && life.Hanging(L) == null, "c_hand", () => (P.head.position + rt * .05f, Spot()), .05f, false); Check(life.From(1) == 8, "only the hand came off"); yield return Reach(R, R.Palm + rt * .8f + Vector3.up * .2f, R.tracked.rotation, .2f); R.grip = 0; yield return Wait(.5f); Pic("c_hand_off", P.head.position, Spot(), 45, 900, 900); float t0 = Time.time; while (!life.Growing(L) && Time.time < t0 + 40) yield return null; Check(life.Growing(L), $"starts growing after {Time.time - t0:0} s"); foreach (float at in new[] { 1.5f, 3f, 5.5f, 8f }) { float t1 = Time.time; while (life.Lost(L) && life.Grown(1) * Regrow.Seconds < at && Time.time < t1 + 12) yield return null; Pic($"c_hand_grow{at * 10:0}", P.head.position, Spot(), 45, 900, 900); } yield return Wait(2); Check(!life.Lost(L), "and the hand is whole again"); Pic("c_hand_new", P.head.position, Spot(), 45, 900, 900); }
+        // a pulled off arm on the floor, his and yours
+        foreach (bool his in new[] { false, true })
+        {
+            Meat.Clear(); yield return NewDummy(); yield return Arm("Machete"); w = S.last; w.sharp = 1; Go(new Vector3(0, 0, -1.2f), new Vector3(0, 0, 3)); yield return Wait(.1f); var c = P.transform.position + fwd * .55f; Meat m = null; int part;
+            if (!his) { life.CutOff(L, 6, Saw.Limb(6) * .14f, Saw.Limb(6).normalized, null); m = Meat.All[^1]; m.rb.position = m.transform.position = new Vector3(c.x, .12f, c.z); m.rb.rotation = m.transform.rotation = Quaternion.LookRotation(fwd, rt) ; part = 7; }
+            else { D.Sever(6, Vector3.zero); foreach (int k in new[] { 6, 7, 8 }) { var b = D.parts[k].rb; b.linearVelocity = Vector3.zero; } var d0 = new Vector3(c.x, .25f, c.z) - D.parts[7].rb.position; foreach (int k in new[] { 6, 7, 8 }) D.parts[k].rb.position += d0; part = 7; }
+            yield return Wait(1.5f); string tag = his ? "his" : "own"; foreach (var (pt, u) in new[] { (7, .5f), (8, .4f), (6, .6f) })
+            {
+                part = pt; Transform Seg() { foreach (var x in Meat.All) foreach (var g in x.segs) if (g.part == part && g.lo < u && g.hi > u) return g.t; return his ? D.parts[part].rb.transform : null; } Vector3 Spot() => Seg().position + Seg().rotation * Saw.Limb(part) * u; Vector3 Yy() { var d = (Seg().rotation * Saw.Limb(part)).normalized; var y = Vector3.Cross(d, Vector3.up).normalized; return Vector3.Dot(y, fwd) > 0 ? y : -y; }
+                var s0 = Spot(); var st = s0 - fwd * .42f; st.y = 0; R.tracked.position = R.transform.position += Vector3.up * .2f; Go(st, new Vector3(s0.x, 0, s0.z)); LookAt(s0); yield return Wait(.2f); n0 = Meat.All.Count; int want = his && n0 == 0 ? 2 : n0 + 1; yield return SawIt(w, Spot, Yy, Vector3.down, () => Meat.All.Count >= want, $"c_floor_{tag}{part}", () => (Spot() + Vector3.up * .45f - fwd * .25f, Spot()), .05f, false, .06f); yield return Reach(R, R.Palm + Vector3.up * .25f, R.tracked.rotation, .2f); yield return Wait(.4f);
+            }
+            var mid = Vector3.zero; foreach (var x in Meat.All) mid += x.transform.position / Meat.All.Count; Pic("c_floor_" + tag, mid + Vector3.up * .8f - fwd * .4f, mid, 50, 1100, 900); Check(Meat.All.Count == 4, $"{tag} arm on the floor is now in {Meat.All.Count} pieces"); var pick = Meat.All[0]; R.grip = 0; yield return Wait(.1f); yield return Hold(R, pick.grab); Check(R.held && R.held.GetComponent<Meat>(), "a piece can be picked up"); R.grip = 0; yield return Wait(.1f); life.Heal();
+        }
+        Settings.SelfHurt = was; life.Heal(); Meat.Clear();
+    }
     static IEnumerator ClawTest()
     {
         foreach (var suit in new[] { false, true }) foreach (var left in new[] { false, true })

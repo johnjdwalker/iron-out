@@ -6,7 +6,7 @@ public class Hand : MonoBehaviour
 {
     public bool right, bot; public Hand other; public Transform tracked; public Vector3 palm = new Vector3(0, -.03f, .01f);
     public float grip, trigger; public bool buttonA, buttonB; public Vector2 stick;
-    [System.NonSerialized] public Grab held; [System.NonSerialized] public GoreDummy dummy; int dummyPart; Vector3 dummyAt, span; public Vector3 Velocity { get; private set; } public Vector3 Spin { get; private set; }
+    [System.NonSerialized] public Grab held; [System.NonSerialized] public GoreDummy dummy; int dummyPart; public int Holds => dummyPart; Vector3 dummyAt, span; public Vector3 Velocity { get; private set; } public Vector3 Spin { get; private set; }
     /// <summary>How far the real handle in your fist stands up from where the controller points, in degrees. Measured from the controller itself.</summary>
     public float Tilt { get; private set; } = 60; InputAction aHold, aPoint; InputAction aGrip, aTrigger, aA, aB, aStick; bool was; Vector3 last; Quaternion lastR; readonly Vector3[] vs = new Vector3[5]; int vi; public bool TriggerDown { get; private set; } bool trig; public bool ADown { get; private set; } public bool BDown { get; private set; } bool aWas, bWas; float callTime;
     public Vector3 Palm => transform.TransformPoint(palm); /* A held controller is a fist with the palm facing inward, so the hand is rolled a quarter turn from where the controller points. */ public Quaternion Roll => Quaternion.Euler(0, 0, right ? -90 : 90); public Quaternion Rot => transform.rotation * Quaternion.Inverse(Roll); public static readonly Collider[] hits = new Collider[48];

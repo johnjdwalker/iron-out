@@ -29,7 +29,7 @@ public class Shop : MonoBehaviour
     /// <summary>Removes the finished things you left lying around. What you hold or wear stays.</summary>
     public void Tidy()
     {
-        bool mine = false; foreach (var w in Weapon.All.ToArray()) { if (!w || w.def.Suit || w.grab && w.grab.Held) continue; mine |= w == last; Fx.I.Puff(w.transform.position, Vector3.up * .3f, new Color(.3f, .6f, .9f), .25f, .5f); Destroy(w.gameObject); }
+        bool mine = false; Meat.Clear(); foreach (var w in Weapon.All.ToArray()) { if (!w || w.def.Suit || w.grab && w.grab.Held) continue; mine |= w == last; Fx.I.Puff(w.transform.position, Vector3.up * .3f, new Color(.3f, .6f, .9f), .25f, .5f); Destroy(w.gameObject); }
         if (mine && Done) { Clear(); last = null; Done = false; Empty = true; }
     }
     public void Load(int k)

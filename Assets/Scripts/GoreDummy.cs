@@ -130,7 +130,7 @@ public partial class GoreDummy : MonoBehaviour
     void Redraw()
     {
         var a = new List<int>(); var b = new List<int>();
-        for (int i = 0; i < parts.Length; i++) { bool gone = i == Head && headGone; bool torn = parts[i].loose || gone || Halved && i <= (headOff ? Chest : Head); if (!torn && !(i == Head && headOpen)) { a.AddRange(skinTris[i].i); b.AddRange(fleshTris[i].i); } if (parts[i].piece) parts[i].piece.enabled = parts[i].loose && !gone && !(Halved && i <= (headOff ? Chest : Head)) && !(i == Head && headOpen); }
+        for (int i = 0; i < parts.Length; i++) { bool gone = i == Head && headGone || taken[i]; bool torn = parts[i].loose || gone || Halved && i <= (headOff ? Chest : Head); if (!torn && !(i == Head && headOpen)) { a.AddRange(skinTris[i].i); b.AddRange(fleshTris[i].i); } if (parts[i].piece) parts[i].piece.enabled = parts[i].loose && !gone && !(Halved && i <= (headOff ? Chest : Head)) && !(i == Head && headOpen); }
         openHead.enabled = headOpen && !headGone; skinMesh.triangles = a.ToArray(); fleshMesh.triangles = b.ToArray();
     }
 

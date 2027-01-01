@@ -49,6 +49,8 @@ public static class Slicer
     {
         Cut(m, p, normal, false, out var low, out var high); var o = new Half(); foreach (var (h, side) in new[] { (low, -1f), (high, 1f) }) { if (!h) continue; var v = h.vertices; var n = h.normals; var c = h.colors; var r = new List<Vector3>(); h.GetUVs(1, r); var t = h.triangles; for (int i = 0; i < t.Length; i += 3) { bool lid = true; for (int k = 0; k < 3; k++) lid &= Mathf.Abs(Vector3.Dot(v[t[i + k]] - p, normal)) < 2e-5f && Vector3.Dot(n[t[i + k]], normal) * side < -.99f; if (lid) for (int k = 0; k < 3; k++) { int q = t[i + k]; o.t.Add(o.Add(p + (v[q] - p) * size + normal * (side * gap), n[q], r[q] + normal * (side * .03f), c[q])); } } Object.Destroy(h); } return o.Make("Cut faces");
     }
+    /// <summary>A hand is flat, so it is measured the way the blade goes through it.</summary>
+    public static void Thick(Mesh m, Vector3 p, Vector3 axis, Vector3 down, ref Vector3 middle, ref float half) { float lo = 9, hi = -9; foreach (var v in m.vertices) { var q = v - middle; if (Mathf.Abs(Vector3.Dot(v - p, axis)) > .010f || (v - p).magnitude > .11f) continue; float d = Vector3.Dot(q, down); lo = Mathf.Min(lo, d); hi = Mathf.Max(hi, d); } if (hi <= lo) return; middle += down * ((lo + hi) / 2); half = Mathf.Max((hi - lo) / 2, .008f); }
     /// <summary>The middle and the thickness of a limb at one place.</summary>
     public static void Girth(Mesh m, Vector3 p, Vector3 axis, out Vector3 middle, out float radius)
     {
