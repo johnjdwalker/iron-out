@@ -82,7 +82,9 @@ The red suit grows a lost arm back in layers: bone, DNA, muscle, skin, fur, then
 
 Hit the dummy hard on the head and he is knocked out for a while.
 
-The board by the platform tells you each step: take the part from the shelf, heat it in the forge, hammer it on the anvil or squash it in the pressing machine, put it on the blue hologram, weld, wire, then press POWER UP. The star shield flies back by itself, and lets go after two seconds unless you squeeze. Blades get sharpened on the grinder.
+**Part maker:** you make the parts yourself. At the panel next to the press, pick the part, then the shape and the size it asks for, and push MAKE IT. The press stamps it out of hot metal. Push SCRAP IT, or throw it in the scrap bin, if you don't like it. Pick MY OWN SHAPE to make anything you want: squares, circles, stars, rings, bars, pipes, balls and spikes, from 5 to 60 cm. Hold two pieces together, let go, and weld them with the torch on the yellow dot. The READY-MADE PARTS button puts finished parts on the shelves instead.
+
+The board by the platform tells you each step: make the part or take it from the shelf, heat it in the forge, hammer it on the anvil or squash it in the pressing machine, put it on the blue hologram, weld, wire, then press POWER UP. The star shield flies back by itself, and lets go after two seconds unless you squeeze. Blades get sharpened on the grinder.
 
 ## Opening it
 
