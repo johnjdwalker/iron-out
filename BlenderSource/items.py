@@ -304,17 +304,17 @@ def Bat():
         it.part(h, nm, lab, [(0, ys[0], rad(ys[0]) + .003), (0, ys[1], -rad(ys[1]) - .003)])
     it.d.update(grip=[0, -.22, 0]); it.done()
 
-ALL = [Shield, Hammer, Axe, Suit, Tyrant, Pistol, SMG, Rifle, AK, Shotgun, Double, Knife, Katana, Bat]
+ALL = [Shield, Hammer, Axe, Pistol, SMG, Rifle, AK, Shotgun, Double, Knife, Katana, Bat]
 LOOK = dict(Steel=(.55, .56, .58, 1, .3), DarkSteel=(.13, .135, .15, 1, .42), Paint=(.05, .12, .45, .6, .3), Paint2=(.55, .03, .03, .6, .3), Wood=(.25, .11, .045, 0, .55), Leather=(.16, .07, .035, 0, .6), Rubber=(.025, .025, .028, 0, .65), Gold=(.75, .48, .14, 1, .28), Cloth=(.035, .12, .05, 0, .85), Glow=(.3, .85, 1, 0, .3), Black=(.02, .02, .022, .3, .45), Copper=(.75, .32, .15, 1, .3), Glass=(.1, .15, .2, 0, .05), Red=(.6, .02, .015, 0, .35), Void=(.002, .002, .002, 0, .9), RedDot=(1, .02, .02, 0, .3))
 COL = {"Blue": (.02, .10, .50), "Red": (.48, .015, .015), "Silver": (.5, .51, .53), "Brown": (.22, .095, .04), "Purple": (.20, .03, .42), "Orange": (.85, .26, .02), "Green": (.025, .13, .05), "Gold": (.72, .45, .12), "Black": (.022, .022, .025)}
 def look(colors):
     for m in bpy.data.materials:
         r, g, b, me, ro = LOOK.get(m.name, (.5, .5, .5, 0, .5)); c1, c2 = COL[colors[0]], COL[colors[1]]
-        if m.name == "Paint": r, g, b = c1
+        if m.name in ("Paint", "Weave"): r, g, b = c1
         if m.name == "Paint2": r, g, b = c2
         m.use_nodes = True; t = m.node_tree; p = t.nodes.get("Principled BSDF"); p.inputs["Metallic"].default_value = me; p.inputs["Roughness"].default_value = ro
         v = t.nodes.new("ShaderNodeVertexColor"); v.layer_name = "Col"; base = t.nodes.new("ShaderNodeRGB"); base.outputs[0].default_value = (r, g, b, 1); src = base.outputs[0]
-        if m.name in ("Paint", "Cloth"):       # armor carries its second color in alpha
+        if m.name in ("Paint", "Cloth", "Weave"):       # armor carries its second color in alpha
             for lim, c in ((.75, c2), (.25, (.5, .51, .53))):
                 k = t.nodes.new("ShaderNodeMath"); k.operation = "LESS_THAN"; k.inputs[1].default_value = lim; t.links.new(v.outputs[1], k.inputs[0]); x = t.nodes.new("ShaderNodeMix"); x.data_type = "RGBA"; x.inputs[7].default_value = (*c, 1); t.links.new(k.outputs[0], x.inputs[0]); t.links.new(src, x.inputs[6]); src = x.outputs[2]
             if m.name == "Cloth": src0 = src
@@ -323,7 +323,7 @@ def look(colors):
 def picture(name, colors):
     """A nice render of the finished item."""
     from mathutils import Vector
-    look(colors); sc = bpy.context.scene; obs = [o for o in bpy.data.objects if o.type == "MESH"]; gun = name in ("Pistol", "SMG", "Rifle", "Shotgun", "AK", "Double"); bare = name in ("Suit", "Tyrant")
+    look(colors); sc = bpy.context.scene; obs = [o for o in bpy.data.objects if o.type == "MESH"]; gun = name in ("Pistol", "SMG", "Rifle", "Shotgun", "AK", "Double"); bare = name in ("Suit", "Tyrant", "NightClaw", "RedMender", "BadgerClaw")
     for o in obs: o.hide_render = gun and o.name in ("Suppressor", "RedDot", "Foregrip", "Flashlight") and name in ("Pistol", "Shotgun", "AK")
     pts = np.concatenate([np.array([(o.matrix_world @ v.co)[:] for v in o.data.vertices]) for o in obs if not o.hide_render]); c = (pts.min(0) + pts.max(0)) / 2; r = np.linalg.norm(pts - c, axis=1).max()
     d = Vector(conv(A(*((-2.2, .7, .9) if gun else (1.0, .35, 2.2) if bare or name == "Shield" else (.7, .25, 2.2))))).normalized(); cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam")); sc.collection.objects.link(cam); cam.data.type = "ORTHO"; cam.data.ortho_scale = r * (1.9 if bare else 2.05); cam.location = Vector(c) + d * r * 5; cam.rotation_euler = d.to_track_quat("Z", "Y").to_euler(); sc.camera = cam

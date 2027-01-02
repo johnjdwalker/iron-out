@@ -19,10 +19,10 @@ public class BuildPart : MonoBehaviour
         for (int i = 0; i < ms.Length; i++)
         {
             block.Clear(); block.SetFloat(Heat, heat); string n = ms[i].name; var bare = new Color(.36f, .37f, .39f);
-            if (n == "Paint" || n == "Cloth") { block.SetColor(BaseC, main ?? (n == "Cloth" ? new Color(.5f, .47f, .42f) : bare)); block.SetColor(Second, second ?? bare * .8f); } else if (n == "Paint2") block.SetColor(BaseC, second ?? bare); body.SetPropertyBlock(block, i);
+            if (n is "Paint" or "Cloth" or "Weave") { block.SetColor(BaseC, main ?? (n == "Cloth" ? new Color(.5f, .47f, .42f) : bare)); block.SetColor(Second, second ?? bare * .8f); } else if (n == "Paint2") block.SetColor(BaseC, second ?? bare); body.SetPropertyBlock(block, i);
         }
     }
-    void Update() { if (heat > 0 && !(Forge.I && Forge.I.Near(transform.position))) heat = Mathf.Max(0, heat - Time.deltaTime / 26); if (Mathf.Abs(heat - shownHeat) > .01f) Look(); }
+    void Update() { if (heat > 0 && !(Forge.I && Forge.I.Near(transform.position))) heat = Mathf.Max(0, heat - Time.deltaTime / (onAnvil ? 150 : 45)); if (Mathf.Abs(heat - shownHeat) > .01f) Look(); }
     /// <summary>A hammer blow on the anvil. Returns true when the part is finished.</summary>
     public bool Strike(float amount) { raw = Mathf.Max(0, raw - amount); if (raw <= .01f) { raw = 0; shaped = true; } Look(); return shaped; }
     public void Place(Transform rig) { placed = true; onAnvil = onShelf = false; grab.LetGo(); grab.locked = true; grab.rb.isKinematic = true; transform.SetParent(rig, true); transform.localPosition = def.Center; transform.localRotation = Quaternion.identity; foreach (var c in GetComponentsInChildren<Collider>()) c.isTrigger = true; }

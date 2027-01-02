@@ -34,9 +34,9 @@ Shader "Iron/Blood"
             {
                 UNITY_SETUP_STEREO_EYE_INDEX_POST_VERTEX(i);
                 float h = _Drop > .5 ? .8 - length(i.uv) : Shape(i.uv, i.seed); clip(h);
-                float e = saturate(h / .10); float3 up = normalize(i.n); up = dot(up, GetWorldSpaceViewDir(i.wp)) < 0 ? -up : up; float3 N = BumpNormal(up, i.wp, e, .004);
+                float e = saturate(h / .10); float3 up = normalize(i.n); up = dot(up, GetWorldSpaceViewDir(i.wp)) < 0 ? -up : up; float3 N = BumpNormal(up, i.wp, e, .004); if (_Drop > .5) { float3 vv = GetWorldSpaceNormalizeViewDir(i.wp), rr = normalize(cross(float3(0, 1, 0), vv)), uu = cross(vv, rr); N = normalize(vv * sqrt(saturate(1 - dot(i.uv, i.uv) * .9)) + rr * i.uv.x * .9 + uu * i.uv.y * .9); }
                 Light l = GetMainLight(); float3 v = GetWorldSpaceNormalizeViewDir(i.wp); float3 H = normalize(l.direction + v);
-                float3 c = lerp(float3(.13, .002, .002), float3(.05, .001, .001), e) ; c = c * (SampleSH(N) + l.color * saturate(dot(N, l.direction)) * .9 + .15) * 1.3 + l.color * pow(saturate(dot(N, H)), 140) * .55;
+                float3 c = lerp(float3(.15, .003, .003), _Drop > .5 ? float3(.11, .002, .002) : float3(.040, .001, .001), e); c = c * (SampleSH(N) + l.color * saturate(dot(N, l.direction)) * .9 + .15) * 1.3 + l.color * pow(saturate(dot(N, H)), 140) * .9 + pow(saturate(dot(N, normalize(float3(.25, 1, .15) + v * .9))), 180) * .35;
                 float3 o = MixFog(c, ComputeFogFactor(i.cs.z)); return float4(o, saturate(h / .03) * .97 * i.c.a);
             }
             ENDHLSL

@@ -15,6 +15,7 @@ Shader "Iron/Prop"
         _Wear("Worn paint", Range(0,1)) = 0
         _Heat("Heat", Range(0,1)) = 0
         [HDR] _Glow("Glow", Color) = (0,0,0,0)
+        _Weave("Fabric, threads per metre", Float) = 0
         _World("Use world position", Float) = 0
     }
     SubShader
@@ -25,7 +26,7 @@ Shader "Iron/Prop"
         #include "Packages/com.unity.render-pipelines.universal/ShaderLibrary/Lighting.hlsl"
         #include "IronNoise.hlsl"
         CBUFFER_START(UnityPerMaterial)
-            float4 _BaseColor, _Color2, _Stretch, _Glow; float _Metallic, _Smooth, _Bump, _BumpScale, _Grain, _Wear, _Heat, _World, _Split;
+            float4 _BaseColor, _Color2, _Stretch, _Glow; float _Metallic, _Smooth, _Bump, _BumpScale, _Grain, _Wear, _Heat, _World, _Split, _Weave;
         CBUFFER_END
         struct A { float4 p : POSITION; float3 n : NORMAL; float4 c : COLOR; UNITY_VERTEX_INPUT_INSTANCE_ID };
         struct O { float4 cs : SV_POSITION; float3 wp : TEXCOORD0; float3 n : TEXCOORD1; float3 o : TEXCOORD2; float4 c : COLOR; float fog : TEXCOORD3; UNITY_VERTEX_OUTPUT_STEREO };
@@ -51,7 +52,13 @@ Shader "Iron/Prop"
                 if (_Split > .5) { float e = max(fwidth(i.c.a), .002); base = lerp(_Color2.rgb, base, saturate((i.c.a - .75) / e + .5)); float z = saturate((.25 - i.c.a) / e + .5); base = lerp(base, float3(.50, .51, .53), z); metal = lerp(metal, 1, z); } // painted borders sit at .75, bare metal under .25
                 float3 c = i.c.rgb * base * (1 + (n - .5) * 2 * _Grain); float m = metal, s = _Smooth * (1 - .35 * _Grain * 2 * a);
                 float w = smoothstep(.62, .70, b * .7 + a * .3 + _Wear * .22 - .1) * step(.01, _Wear); c = lerp(c, .42, w); m = lerp(m, 1, w); s = lerp(s, .45, w);
-                float3 N = BumpNormal(normalize(i.n), i.wp, n, _Bump);
+                float weave = 0;
+                if (_Weave > 0)   // small six-sided scales, like woven armor; it fades out before it gets too fine to see
+                {
+                    float3 an = abs(normalize(cross(ddx(i.o), ddy(i.o)) + 1e-12)); float2 h2 = (an.x > an.y && an.x > an.z ? i.o.zy : an.y > an.z ? i.o.xz : i.o.xy) * _Weave; float2 g = float2(1, 1.7320508); float2 ha = h2 - g * round(h2 / g), hb = h2 - g * .5 - g * round((h2 - g * .5) / g); float2 hx = abs(dot(ha, ha) < dot(hb, hb) ? ha : hb);
+                    float hex = .5 - max(hx.x, dot(hx, float2(.5, .8660254))); float fade = saturate(1.6 - max(length(ddx(h2)), length(ddy(h2))) * 2.2); weave = smoothstep(.0, .16, hex) * fade; c *= lerp(1, .50 + .62 * weave, fade); s = lerp(s * .9, s, weave); n += 0;
+                }
+                float3 N = BumpNormal(normalize(i.n), i.wp, n, _Bump); if (_Weave > 0) N = BumpNormal(N, i.wp, weave, .00035);
                 float3 v = GetWorldSpaceNormalizeViewDir(i.wp);
                 InputData d = (InputData)0; d.positionWS = i.wp; d.normalWS = N; d.viewDirectionWS = v; d.shadowCoord = TransformWorldToShadowCoord(i.wp); d.bakedGI = SampleSH(N); d.normalizedScreenSpaceUV = GetNormalizedScreenSpaceUV(i.cs); d.shadowMask = 1;
                 SurfaceData u = (SurfaceData)0; u.albedo = c; u.metallic = m; u.smoothness = s; u.occlusion = 1; u.alpha = 1;

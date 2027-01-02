@@ -129,6 +129,17 @@ public class Weapon : MonoBehaviour
     void Stick() { rb.linearVelocity = rb.angularVelocity = Vector3.zero; rb.isKinematic = true; transform.SetParent(inside.parts[inPart].rb.transform, true); }
     public void Unstick() { if (!transform.parent) return; transform.SetParent(null, true); rb.isKinematic = false; }
     /// <summary>Is a cutting edge touching the grindstone?</summary>
+    List<Vector3> rim;
+    /// <summary>The cutting edge, point by point along the real mesh, in the weapon's own space.</summary>
+    public List<Vector3> Rim()
+    {
+        if (rim != null) return rim; rim = new List<Vector3>(); if (def.edgeKind == "round") { for (int k = 0; k <= 64; k++) { float q = k * Mathf.PI / 32; rim.Add(new Vector3(Mathf.Cos(q), Mathf.Sin(q), 0) * def.radius); } return rim; }
+        if (def.spikes && !def.edge) return rim; Edge(out var a, out var b); var u = b - a; float len = u.magnitude; if (len < .01f) return rim; u /= len; const int N = 28; var best = new float[N + 1]; var at = new Vector3[N + 1]; for (int k = 0; k <= N; k++) best[k] = 9;
+        foreach (var f in GetComponentsInChildren<MeshFilter>()) { var m = transform.worldToLocalMatrix * f.transform.localToWorldMatrix; foreach (var p in f.sharedMesh.vertices) { var q = m.MultiplyPoint3x4(p); float t = Vector3.Dot(q - a, u) / len; if (t < -.02f || t > 1.02f) continue; int k = Mathf.Clamp(Mathf.RoundToInt(t * N), 0, N); float d = (q - a - u * (t * len)).magnitude; if (d < best[k]) { best[k] = d; at[k] = q; } } }
+        var ok = new List<int>(); for (int k = 0; k <= N; k++) if (best[k] < .03f) ok.Add(k); if (ok.Count < 2) { rim.Add(a); rim.Add(b); return rim; }
+        for (int k = 0, j = 0; k <= N; k++) { while (j < ok.Count - 2 && ok[j + 1] < k) j++; int i0 = ok[j], i1 = ok[j + 1]; Vector3 On(int i) => at[i] - u * Vector3.Dot(at[i] - a, u); rim.Add(a + u * (len * k / N) + Vector3.Lerp(On(i0), On(i1), Mathf.InverseLerp(i0, i1, k)) - a); }   // where the blade has no points of its own, the line runs straight on
+        for (int pass = 0; pass < 6; pass++) { var old = rim.ToArray(); for (int k = 1; k < N; k++) rim[k] = old[k] * .5f + (old[k - 1] + old[k + 1]) * .25f; } return rim;
+    }
     public bool NearEdge(Vector3 wheel, Vector3 axis, float radius, float half, out Vector3 at)
     {
         at = default; Vector3 best = default; float bd = 9; void Try(Vector3 p) { var d = p - wheel; float along = Mathf.Abs(Vector3.Dot(d, axis)); if (along > half) return; float r = (d - axis * Vector3.Dot(d, axis)).magnitude; if (r < bd) { bd = r; best = p; } }

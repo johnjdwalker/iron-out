@@ -49,7 +49,7 @@ public partial class GoreDummy
     }
     static readonly float[] turns = { 0, 35, -35, 70, -70, 105, -105 };
     /// <summary>The way to go, around the tables and signs.</summary>
-    Vector3 Way(Vector3 dir) { var p = new Vector3(home.x, .5f, home.z); foreach (float t in turns) { var q = Quaternion.Euler(0, t, 0) * dir; if (!Physics.SphereCast(p, .23f, q, out _, .32f, 1, QueryTriggerInteraction.Ignore)) return q; } return Vector3.zero; }
+    Vector3 Way(Vector3 dir) { var p = new Vector3(home.x, .5f, home.z); foreach (float t in turns) { var q = Quaternion.Euler(0, t, 0) * dir; if (!Physics.SphereCast(p, .23f, q, out _, .32f, 1 | 1 << 14, QueryTriggerInteraction.Ignore)) return q; } return Vector3.zero; }
 
     // ------------------------------------------------------------ bits
     static Material shardBone; public int Bits { get; private set; }

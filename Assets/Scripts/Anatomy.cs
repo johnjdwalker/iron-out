@@ -38,14 +38,14 @@ public static class Anatomy
         const int N = 16; var dir = (t.to - t.from).normalized; float len = (t.to - t.from).magnitude; int R = Mathf.Clamp(Mathf.CeilToInt(len / .004f), 3, 90); var x = Vector3.Cross(dir, Mathf.Abs(dir.y) > .8f ? Vector3.right : Vector3.up).normalized; var y = Vector3.Cross(dir, x); var v = new List<Vector3>(); var rest = new List<Vector3>(); var c = new List<Color>(); var tri = new List<int>(); var n3 = new List<Vector3>();
         for (int i = 0; i <= R; i++) for (int k = 0; k <= N; k++)
         {
-            float a = k % N * Mathf.PI * 2 / N; var s = x * Mathf.Cos(a) + y * Mathf.Sin(a); float u = i / (float)R; float rad = Mathf.Lerp(r0, r1, u); rad *= .93f + .14f * Mathf.PerlinNoise(a * 1.3f + 7, u * len * 90); var off = s * rad;
+            float a = k % N * Mathf.PI * 2 / N; var s = x * Mathf.Cos(a) + y * Mathf.Sin(a); float u = i / (float)R; float rad = Mathf.Lerp(r0, r1, u); rad *= .90f + .22f * Mathf.PerlinNoise(Mathf.Cos(a) * 1.4f + 7, Mathf.Sin(a) * 1.4f + u * len * 70); var off = s * rad;
             float lo = (Vector3.Dot(-off, t.nFrom) - .0025f) / Vector3.Dot(dir, t.nFrom), hi = len + (-Vector3.Dot(off, t.nTo) - .0025f) / Vector3.Dot(dir, t.nTo); lo = Mathf.Clamp(lo, -.02f, len * .45f); hi = Mathf.Clamp(hi, len * .55f, len + .02f);   // cut off along the skin, so nothing sticks out
             float d = Mathf.Lerp(lo, hi, u); var p = t.from + dir * d + off; var col = new Color(.19f, .012f, .012f); foreach (var q in t.spans) if (d > q.a - .001f && d < q.b + .001f) { col = q.bone ? Mathf.Min(d - q.a, q.b - d) < .003f ? new Color(.80f, .74f, .60f) : new Color(.34f, .08f, .05f) : Color.Lerp(q.c, new Color(.20f, .01f, .01f), .5f); if (q.bone) break; }
-            v.Add(toLocal.MultiplyPoint3x4(p)); n3.Add(toLocal.MultiplyVector(-s)); rest.Add(p); col.a = 0; c.Add(col);
+            bool solid = false, past = true, inBone = false; foreach (var q in t.spans) { if (!q.bone && d > q.a - .001f && d < q.b + .001f) solid = true; if (q.bone && d > q.a - .001f && d < q.b + .001f) inBone = true; if (d < q.b) past = false; } v.Add(toLocal.MultiplyPoint3x4(p)); n3.Add(toLocal.MultiplyVector(-s)); rest.Add(p); col.a = solid ? 1 : inBone ? .7f : past ? 0 : .4f; c.Add(col);
         }
         for (int i = 0; i < R; i++) for (int k = 0; k < N; k++) { int a = i * (N + 1) + k, b = a + N + 1; tri.Add(a); tri.Add(b); tri.Add(a + 1); tri.Add(b); tri.Add(b + 1); tri.Add(a + 1); }
         var m = new Mesh { name = "Tunnel" }; m.SetVertices(v); m.SetNormals(n3); m.SetColors(c); m.SetUVs(1, rest); m.SetTriangles(tri, 0); m.RecalculateBounds(); var g = new GameObject("Shot through") { layer = layer }; g.transform.SetParent(parent, false); g.AddComponent<MeshFilter>().sharedMesh = m; var z = g.AddComponent<MeshRenderer>();
-        if (!wall) { wall = new Material(Resources.Load<Material>("Organ")); wall.SetFloat("_Cull", 0); wall.SetFloat("_Smooth", .5f); } z.sharedMaterial = wall; z.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g;
+        if (!wall) { wall = new Material(Resources.Load<Material>("Organ")); wall.SetFloat("_Cull", 0); wall.SetFloat("_Smooth", .72f); wall.SetFloat("_Layer", 4); } z.sharedMaterial = wall; z.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; return g;
     }
 }
 

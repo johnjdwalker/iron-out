@@ -39,7 +39,7 @@ public class Hand : MonoBehaviour
         int n = Physics.OverlapSphereNonAlloc(Palm, .11f, hits, LayerMask.GetMask("Grab", "Dummy"), QueryTriggerInteraction.Ignore); Grab best = null; float bd = 9; GoreDummy bodyHit = null; int part = -1; float pd = 9; Vector3 at = default;
         for (int k = 0; k < n; k++)
         {
-            var c = hits[k]; var p = c.ClosestPoint(Palm); float d = (p - Palm).magnitude; var gr = c.GetComponentInParent<Grab>(); if (gr) { if (!gr.locked && (gr.allow == null || gr.allow(this)) && d < bd) { bd = d; best = gr; } continue; }
+            var c = hits[k]; var p = c.ClosestPoint(Palm); float d = (p - Palm).magnitude; var gr = c.GetComponentInParent<Grab>(); if (gr) { d += (c.bounds.center - Palm).magnitude * .12f; /* of two things lying side by side you get the one your hand is on */ if (!gr.locked && (gr.allow == null || gr.allow(this)) && d < bd) { bd = d; best = gr; } continue; }
             var b = c.GetComponentInParent<GoreDummy>(); if (b && d < pd) { pd = d; bodyHit = b; part = b.PartOf(c); at = p; }
         }
         if (best) best.Take(this); else if (part >= 0) { dummy = bodyHit; dummyPart = part; dummyAt = dummy.parts[part].rb.transform.InverseTransformPoint(at); dummy.Hold(part, 1); effort = Vector3.zero; if (other.dummy == dummy) span = other.span = Span(); Buzz(.5f, .05f); } else own = PlayerLife.I.TakeOwn(this);

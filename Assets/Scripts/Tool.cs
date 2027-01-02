@@ -11,7 +11,7 @@ public class Tool : MonoBehaviour
     void Update()
     {
         TipSpeed = (Tip - lastTip) / Mathf.Max(Time.deltaTime, .001f); lastTip = Tip;
-        if (!grab.Held) { if ((transform.position - home).sqrMagnitude > .01f && (away += Time.deltaTime) > 4 || transform.position.y < -1) { away = 0; grab.rb.linearVelocity = grab.rb.angularVelocity = Vector3.zero; grab.rb.isKinematic = true; transform.SetPositionAndRotation(home, homeR); } return; }
+        if (!grab.Held) { if ((transform.position - home).sqrMagnitude > .01f && (away += Time.deltaTime) > 15 || transform.position.y < -1) { away = 0; grab.rb.linearVelocity = grab.rb.angularVelocity = Vector3.zero; grab.rb.isKinematic = true; transform.SetPositionAndRotation(home, homeR); } return; }
         var h = grab.main; bool on = h.trigger > .4f; var f = transform.forward;
         switch (kind)
         {
@@ -20,7 +20,7 @@ public class Tool : MonoBehaviour
                 var p = Shop.I.Plug(Tip); if (on && !from && p) { from = p; line = new GameObject("Loose wire").AddComponent<LineRenderer>(); line.sharedMaterial = Resources.Load<Material>("Wire"); line.widthMultiplier = .0045f; line.startColor = line.endColor = new Color(.8f, .1f, .05f); Sfx.Play(Snd.Click, Tip); h.Buzz(.4f, .05f); }
                 if (from) { if (!from.placed) { Cut(); break; } line.SetPosition(0, Shop.I.PlugAt(from)); line.SetPosition(1, Tip); if (p && p != from) { if (Shop.I.Connect(from, p)) h.Buzz(.7f, .08f); Cut(); } else if (!on) Cut(); } break;
             case ToolKind.Sprayer: if (!on) break; var c = Shop.I.A; Fx.I.Puff(Tip, f * 1.2f + Random.insideUnitSphere * .15f, c * 1.2f, .05f, .3f); Sfx.Loop(Snd.Spray, Tip, .7f); foreach (var q in Physics.SphereCastAll(Tip, .04f, f, .55f, LayerMask.GetMask("Grab"), QueryTriggerInteraction.Collide)) { var b = q.collider.GetComponentInParent<BuildPart>(); if (b && (b.main != c || b.second != Shop.I.B)) b.Paint(c, Shop.I.B); } break;
-            case ToolKind.Hammer: if (Time.time > hitAgain && TipSpeed.magnitude > 1.0f && Anvil.I && Anvil.I.Hit(Tip, h)) hitAgain = Time.time + .22f; break;
+            case ToolKind.Hammer: if (Time.time > hitAgain && TipSpeed.magnitude > .7f && Anvil.I && Anvil.I.Hit(Tip, h)) hitAgain = Time.time + .22f; break;
         }
     }
     void OnCollisionEnter(Collision c) { if (kind != ToolKind.Hammer || !grab.Held) return; Weapon.Blunt(c, 26, 1.1f, TipSpeed.magnitude, grab); }

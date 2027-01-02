@@ -4,7 +4,7 @@ using UnityEngine;
 /// <summary>Shooting: every shot is traced from the barrel, kicks the gun back, throws a shell out and hurts what it hits.</summary>
 public class Gun : MonoBehaviour
 {
-    public static int Mask => LayerMask.GetMask("Default", "Dummy", "Grab", "Debris"); public Weapon w; public int rounds; public bool quiet, dot, foregrip, light_; public readonly List<string> on = new List<string>(); public float slide; public Reload re; float next, reload, flick; bool racked = true, pulled; Transform bolt; Vector3 boltAt; Light lamp; Transform mag; Vector3 magAt; bool bWas; float pumpMin, spin, turnLeft; ItemDef D => w.def;
+    public static int Mask => LayerMask.GetMask("Default", "Station", "Dummy", "Grab", "Debris"); public Weapon w; public int rounds; public bool quiet, dot, foregrip, light_; public readonly List<string> on = new List<string>(); public float slide; public Reload re; float next, reload, flick; bool racked = true, pulled; Transform bolt; Vector3 boltAt; Light lamp; Transform mag; Vector3 magAt; bool bWas; float pumpMin, spin, turnLeft; ItemDef D => w.def;
     public void Begin(Weapon x)
     {
         w = x; rounds = D.rounds;  var b = string.IsNullOrEmpty(D.action) ? null : x.parts.Find(p => p.def.name == D.action); if (b) { bolt = b.transform; boltAt = bolt.localPosition; } var m = x.parts.Find(p => p.def.name == "Magazine"); if (m) { mag = m.transform; magAt = mag.localPosition; }

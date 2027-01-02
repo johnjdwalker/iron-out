@@ -26,19 +26,19 @@ public class Blood : MonoBehaviour
 
     void Build()
     {
-        World = LayerMask.GetMask("Default");
+        World = LayerMask.GetMask("Default", "Station");
         quad = new Mesh { name = "BloodQuad", vertices = new[] { new Vector3(-.5f, -.5f), new Vector3(.5f, -.5f), new Vector3(-.5f, .5f), new Vector3(.5f, .5f) }, uv = new[] { Vector2.zero, Vector2.right, Vector2.up, Vector2.one }, colors = new[] { Color.white, Color.white, Color.white, Color.white }, triangles = new[] { 0, 2, 1, 2, 3, 1 } };
         quad.RecalculateNormals();
         var g = new GameObject("Spray"); g.transform.SetParent(transform, false); spray = g.AddComponent<ParticleSystem>(); spray.Stop();
-        var m = spray.main; m.loop = false; m.playOnAwake = false; m.simulationSpace = ParticleSystemSimulationSpace.World; m.gravityModifier = 1; m.maxParticles = 500; m.startLifetime = new ParticleSystem.MinMaxCurve(.35f, .9f); m.startSize = new ParticleSystem.MinMaxCurve(.006f, .022f);
+        var m = spray.main; m.loop = false; m.playOnAwake = false; m.simulationSpace = ParticleSystemSimulationSpace.World; m.gravityModifier = 1; m.maxParticles = 500; m.startLifetime = new ParticleSystem.MinMaxCurve(.35f, .9f); m.startSize = new ParticleSystem.MinMaxCurve(.003f, .0105f);
         var e = spray.emission; e.enabled = false; var sh = spray.shape; sh.enabled = false;
-        var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = drop; r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .025f; r.lengthScale = 1.2f;
+        var r = g.GetComponent<ParticleSystemRenderer>(); r.sharedMaterial = drop; r.renderMode = ParticleSystemRenderMode.Stretch; r.velocityScale = .022f; r.lengthScale = 1.15f;
     }
 
     /// <summary>Blood flies out along dir, and hits whatever is behind.</summary>
     public void Spray(Vector3 p, Vector3 dir, float amount)
     {
-        dir.Normalize(); int n = Mathf.Clamp((int)(amount * 26), 3, 90);
+        dir.Normalize(); int n = Mathf.Clamp((int)(amount * 42), 4, 130);
         for (int k = 0; k < n; k++)
             spray.Emit(new ParticleSystem.EmitParams { position = p, velocity = (dir + Random.insideUnitSphere * .55f) * Random.Range(.6f, 3.6f) * Mathf.Lerp(.7f, 1.4f, amount / 3) }, 1);
         int rays = Mathf.Clamp((int)(amount * 2.2f), 1, 7);
@@ -49,7 +49,7 @@ public class Blood : MonoBehaviour
     }
 
     /// <summary>One drop. It falls for real, then feeds the puddle where it lands.</summary>
-    public void Drop(Vector3 p, Vector3 v, float amount) { if (falling.Count < 90) falling.Add(new Falling { p = p, v = v, amount = amount }); spray.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = .014f, startLifetime = .7f }, 1); }
+    public void Drop(Vector3 p, Vector3 v, float amount) { if (falling.Count < 90) falling.Add(new Falling { p = p, v = v, amount = amount }); spray.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startSize = .0075f, startLifetime = .7f }, 1); }
 
     public void Splat(Vector3 p, Vector3 n, float size, bool puddle)
     {
