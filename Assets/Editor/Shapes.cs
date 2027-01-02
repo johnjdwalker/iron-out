@@ -62,7 +62,7 @@ public static class Shapes
     public static void AddFat(Mesh m)
     {
         var v = m.vertices; var n = m.normals; Vector3 Out(Vector3 p) { float x = Mathf.Abs(p.x), a = (1 - Smooth(.235f, .30f, x)) * Mathf.Exp(-Mathf.Pow((p.y - .545f) / (p.y > .545f ? .185f : .135f), 2)); var f = new Vector3(p.x, (p.y - .56f) * .22f, p.z + .02f); return p + f.normalized * (.185f * a * Mathf.Lerp(.55f, 1.15f, Smooth(-.08f, .10f, p.z))) + Vector3.down * (.035f * a * Smooth(0, .1f, p.z)); }
-        var d = new Vector3[v.Length]; var dn = new Vector3[v.Length]; for (int i = 0; i < v.Length; i++) { var p = v[i]; d[i] = Out(p) - p; if (d[i].sqrMagnitude < 1e-9f) { d[i] = default; continue; } var t = Vector3.Cross(n[i], Mathf.Abs(n[i].y) < .9f ? Vector3.up : Vector3.right).normalized; var b = Vector3.Cross(n[i], t); var c = Out(p); var q = Vector3.Cross(Out(p + t * .002f) - c, Out(p + b * .002f) - c).normalized; if (Vector3.Dot(q, n[i]) < 0) q = -q; dn[i] = q - n[i]; }
+        var d = new Vector3[v.Length]; var dn = new Vector3[v.Length]; for (int i = 0; i < v.Length; i++) { var p = v[i]; d[i] = Out(p) - p; if (d[i].sqrMagnitude < 1e-9f) { d[i] = default; continue; } var t = Vector3.Cross(n[i], Mathf.Abs(n[i].y) < .9f ? Vector3.up : Vector3.right).normalized; var b = Vector3.Cross(n[i], t); var c = Out(p); var q = Vector3.Cross((Out(p + t * .002f) - c) * 500, (Out(p + b * .002f) - c) * 500).normalized; /* scaled up: a product this small normalizes to zero */ if (Vector3.Dot(q, n[i]) < 0) q = -q; dn[i] = q - n[i]; }
         m.AddBlendShapeFrame("Fat", 100, d, dn, null);
     }
     /// <summary>A broken nose, pushed to one side and flattened.</summary>
