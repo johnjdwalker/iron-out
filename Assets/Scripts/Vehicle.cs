@@ -64,6 +64,8 @@ public abstract partial class Vehicle : MonoBehaviour
         float dt = Time.fixedDeltaTime; Drive(dt); var c = Outdoors.Middle; var p = rb.position - c; p.y = 0; if (p.magnitude > Outdoors.Edge) { var n = p.normalized; var v = rb.linearVelocity; float o = Vector3.Dot(v, n); if (o > 0) rb.linearVelocity = v - n * o; rb.position -= n * (p.magnitude - Outdoors.Edge) * .2f; } if (rb.position.y > 150 && rb.linearVelocity.y > 0) rb.linearVelocity = new Vector3(rb.linearVelocity.x, 0, rb.linearVelocity.z);
         if (rb.position.y < -5) Back();
     }
+    BoxCollider[] hull; /// <summary>Is this spot inside the body of it, or this close to it?</summary>
+    public bool Touches(Vector3 w, float r) { hull ??= GetComponents<BoxCollider>(); var p = transform.InverseTransformPoint(w); foreach (var b in hull) if (b && b.enabled && !b.isTrigger) { var q = p - b.center; var e = b.size / 2; if ((q - new Vector3(Mathf.Clamp(q.x, -e.x, e.x), Mathf.Clamp(q.y, -e.y, e.y), Mathf.Clamp(q.z, -e.z, e.z))).magnitude < r) return true; } return false; }
     /// <summary>Back to where it started.</summary>
     public void Back() { rb.linearVelocity = rb.angularVelocity = Vector3.zero; rb.position = Home + Vector3.up * .2f; rb.rotation = HomeRot; transform.SetPositionAndRotation(rb.position, rb.rotation); Left(); }
     float crashed; void OnCollisionEnter(Collision c)

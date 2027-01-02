@@ -6,14 +6,15 @@ public static class Shapes
 {
     static readonly Vector3 WR = new Vector3(.345f, .125f, -.01f), DN = new Vector3(.10f, -.22f, .97f).normalized; static readonly Vector3 FW = Fw(), OUT = Vector3.Cross(FW, DN); const float K = 1.32f;
     static Vector3 Fw() { var f = Vector3.Cross(DN, Vector3.up).normalized; return f.x > 0 ? -f : f; }
-    public static readonly string[] Fingers = { "Index", "Grip", "Thumb" };
+    /// <summary>The metal gloves have their fingers spread, with gaps between them.</summary>
+    public static bool Apart; public static readonly string[] Fingers = { "Index", "Grip", "Thumb" };
     static float Seg(Vector3 p, Vector3 a, Vector3 b) { var d = b - a; return (p - a - d * Mathf.Clamp01(Vector3.Dot(p - a, d) / d.sqrMagnitude)).magnitude; }
     /// <summary>Where a point of the right hand goes when that finger is closed by t.</summary>
     static Vector3 Curl(Vector3 p, int finger, float t)
     {
         var q = p - WR; float s = Vector3.Dot(q, DN), h = Vector3.Dot(q, OUT), o = Vector3.Dot(q, FW); if (s < .01f || s > .30f || (q - DN * .1f).magnitude > .26f) return p;
         Vector3 T(float a, float b) => (DN * a + FW * b) * K; Vector3 t0 = T(.020f, .022f), t1 = T(.055f, .050f), t2 = T(.088f, .060f); float thumb = Mathf.Min(Seg(q, t0, t1), Seg(q, t1, t2));
-        float near = 9; int which = 1; for (int k = 0; k < 4; k++) { float fo = new[] { .028f, .010f, -.009f, -.027f }[k] * K, fb = new[] { .088f, .092f, .089f, .082f }[k] * K, fl = new[] { .070f, .078f, .073f, .058f }[k] * K; float d = Seg(q, DN * fb + FW * fo, DN * (fb + fl) + FW * fo); if (d < near) { near = d; which = k == 0 ? 0 : 1; } }
+        float near = 9; int which = 1; for (int k = 0; k < 4; k++) { float fo = new[] { .028f, .010f, -.009f, -.027f }[k] * K, fb = new[] { .088f, .092f, .089f, .082f }[k] * K, fl = new[] { .070f, .078f, .073f, .058f }[k] * K; float d = Seg(q, DN * fb + FW * (fo * (Apart ? 1.24f : 1)), DN * (fb + fl) + FW * (fo * (Apart ? 1.80f : 1))); if (d < near) { near = d; which = k == 0 ? 0 : 1; } }
         bool isThumb = thumb < near && o > .030f;
         if (finger == 2) { if (!isThumb) return p; float a = Mathf.Clamp01(Vector3.Dot(q - t0, (t2 - t0).normalized) / (t2 - t0).magnitude * 1.5f); a = a * a * (3 - 2 * a); return WR + t0 + Quaternion.AngleAxis(-62 * a * t, DN) * (Quaternion.AngleAxis(26 * a * t, OUT) * (q - t0)); }
         if (isThumb || which != finger) return p; float b0 = .080f * K, x = s - b0; if (x <= 0) return p; const float R = .030f; float th = x / R * t * .88f, L = x / Mathf.Max(th, 1e-4f);   // the finger rolls up towards the palm
@@ -52,6 +53,13 @@ public static class Shapes
     {
         float f = side == "L" ? -1 : 1; var v = m.vertices; var w = new BoneWeight[v.Length]; var ax = ((SH - EL).normalized - (WR - EL).normalized).normalized; for (int i = 0; i < v.Length; i++) { float a = Smooth(-.075f, .075f, Vector3.Dot(new Vector3(v[i].x * f, v[i].y, v[i].z) - EL, ax)); w[i] = new BoneWeight { boneIndex0 = 0, weight0 = a, boneIndex1 = 1, weight1 = 1 - a }; }
         m.boneWeights = w; m.bindposes = new[] { Matrix4x4.Translate(-new Vector3(SH.x * f, SH.y, SH.z)), Matrix4x4.Translate(-new Vector3(EL.x * f, EL.y, EL.z)) };
+    }
+    /// <summary>A belly that gets rounder and rounder.</summary>
+    public static void AddFat(Mesh m)
+    {
+        var v = m.vertices; var n = m.normals; Vector3 Out(Vector3 p) { float x = Mathf.Abs(p.x), a = (1 - Smooth(.235f, .30f, x)) * Mathf.Exp(-Mathf.Pow((p.y - .545f) / (p.y > .545f ? .185f : .135f), 2)); var f = new Vector3(p.x, (p.y - .56f) * .22f, p.z + .02f); return p + f.normalized * (.185f * a * Mathf.Lerp(.55f, 1.15f, Smooth(-.08f, .10f, p.z))) + Vector3.down * (.035f * a * Smooth(0, .1f, p.z)); }
+        var d = new Vector3[v.Length]; var dn = new Vector3[v.Length]; for (int i = 0; i < v.Length; i++) { var p = v[i]; d[i] = Out(p) - p; if (d[i].sqrMagnitude < 1e-9f) { d[i] = default; continue; } var t = Vector3.Cross(n[i], Mathf.Abs(n[i].y) < .9f ? Vector3.up : Vector3.right).normalized; var b = Vector3.Cross(n[i], t); var c = Out(p); var q = Vector3.Cross(Out(p + t * .002f) - c, Out(p + b * .002f) - c).normalized; if (Vector3.Dot(q, n[i]) < 0) q = -q; dn[i] = q - n[i]; }
+        m.AddBlendShapeFrame("Fat", 100, d, dn, null);
     }
     /// <summary>A broken nose, pushed to one side and flattened.</summary>
     public static void AddNose(Mesh m)

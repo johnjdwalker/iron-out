@@ -115,7 +115,7 @@ public class Shop : MonoBehaviour
     public void PowerUp()
     {
         if (Empty) { Say("Nothing to power up. Press NEXT BUILD to pick something to build."); return; } if (Done) { Say("That one is finished. Press NEXT BUILD to start another."); return; } if (!Ready) { Sfx.Play(Snd.Empty, rig.position); Say("Not ready yet. " + Step()); return; }
-        Done = true; foreach (var g in dots.Values) if (g) Destroy(g); foreach (var g in plugs.Values) if (g) Destroy(g); foreach (var g in ghosts.Values) g.enabled = false; var def = Def; var root = new GameObject(def.title); root.transform.SetPositionAndRotation(rig.position, rig.rotation); foreach (var w in Weapon.All.ToArray()) if (w && !w.def.Suit && !(w.grab && w.grab.Held) && Vector3.ProjectOnPlane(w.transform.position - rig.position, Vector3.up).magnitude < .6f) { w.gameObject.SetActive(false); Destroy(w.gameObject); }   // one left on the stand makes room, or the two would sit inside each other
+        Done = true; Levels.Add(Levels.Worth(Def, machine), "BUILT"); foreach (var g in dots.Values) if (g) Destroy(g); foreach (var g in plugs.Values) if (g) Destroy(g); foreach (var g in ghosts.Values) g.enabled = false; var def = Def; var root = new GameObject(def.title); root.transform.SetPositionAndRotation(rig.position, rig.rotation); foreach (var w in Weapon.All.ToArray()) if (w && !w.def.Suit && !(w.grab && w.grab.Held) && Vector3.ProjectOnPlane(w.transform.position - rig.position, Vector3.up).magnitude < .6f) { w.gameObject.SetActive(false); Destroy(w.gameObject); }   // one left on the stand makes room, or the two would sit inside each other
         last = root.AddComponent<Weapon>(); var mine = parts.Where(p => p.placed).ToList(); foreach (var p in mine) p.grab.rb.interpolation = RigidbodyInterpolation.None; Physics.SyncTransforms();
         foreach (var g in extra) if (g) g.transform.SetParent(root.transform, true); foreach (var p in mine) { p.transform.SetParent(root.transform, true); Destroy(p.grab); Destroy(p.grab.rb); foreach (var c in p.GetComponentsInChildren<Collider>()) c.isTrigger = false; }
         StartCoroutine(Settle(root.transform)); extra.Clear(); last.Begin(def, mine, parts.Where(p => p.def.attach).ToList()); foreach (var p in mine) if (p.label) { labels.Remove(p.label); Destroy(p.label.gameObject); } parts.RemoveAll(p => p.placed); if (def.Suit) { suitStand.Put(last); last = null; }
@@ -127,10 +127,10 @@ public class Shop : MonoBehaviour
     /// <summary>The parts' own bodies go away at the end of the frame; after that the joined shape has to be put in place once more.</summary>
     public static System.Collections.IEnumerator Settle(Transform t) { yield return null; if (!t) yield break; foreach (var c in t.GetComponentsInChildren<Collider>()) if (c.enabled) { c.enabled = false; c.enabled = true; } Physics.SyncTransforms(); }
     /// <summary>Skips the work, for when you only want to play with it.</summary>
-    public void AutoBuild()
+    bool machine; public void AutoBuild()
     {
-        if (Done) { Load(index); return; } if (Empty) Load(index); foreach (var p in parts) { if (p.def.attach) continue; if (!p.shaped) p.Strike(1); p.heat = 0; if (!p.placed) TryPlace(p); for (int k = 0; k < p.welds.Length; k++) { p.welds[k] = Mathf.Min(p.welds[k], .999f); while (p.welds[k] < 1) Weld(rig.TransformPoint(p.def.Weld(k)), .2f); } p.Paint(A, B); }
-        for (int k = 0; k < wired.Length; k++) if (!wired[k]) Connect(P(Def.wires[k * 2]), P(Def.wires[k * 2 + 1])); PowerUp();
+        if (Done) { Load(index); return; } if (Empty) Load(index); int mine = parts.Count(p => !p.def.attach && p.placed), all = Mathf.Max(1, parts.Count(p => !p.def.attach)); machine = mine < all; foreach (var p in parts) { if (p.def.attach) continue; if (!p.shaped) p.Strike(1); p.heat = 0; if (!p.placed) TryPlace(p); for (int k = 0; k < p.welds.Length; k++) { p.welds[k] = Mathf.Min(p.welds[k], .999f); while (p.welds[k] < 1) Weld(rig.TransformPoint(p.def.Weld(k)), .2f); } p.Paint(A, B); }
+        for (int k = 0; k < wired.Length; k++) if (!wired[k]) Connect(P(Def.wires[k * 2]), P(Def.wires[k * 2 + 1])); PowerUp(); machine = false;
     }
 
     BuildPart Wanted() => parts.Find(p => !p.placed && p.def.Base) ?? parts.Find(p => !p.placed && !p.def.attach && p.grab.Held) ?? parts.Find(p => !p.placed && !p.def.attach);

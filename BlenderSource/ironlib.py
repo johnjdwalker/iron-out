@@ -201,8 +201,10 @@ class Hard:
             j = (i + 1) % seg
             for k in range(n - 1): F.append([i * n + k, i * n + k + 1, j * n + k + 1, j * n + k])
         return s.put(V, F, mat, color)
-    def tube(s, pts, r, mat, seg=8, color=(1, 1, 1), flat=1.0):
-        pts = [A(*p) for p in pts]; V, F = [], []; rs = r if hasattr(r, "__len__") else [r] * len(pts); up = None
+    def tube(s, pts, r, mat, seg=8, color=(1, 1, 1), flat=1.0, closed=False):
+        pts = [A(*p) for p in pts]
+        if closed and np.linalg.norm(pts[0] - pts[-1]) > 1e-4: pts.append(pts[0])
+        V, F = [], []; rs = r if hasattr(r, "__len__") else [r] * len(pts); up = None
         for i, p in enumerate(pts):
             d = pts[min(i + 1, len(pts) - 1)] - pts[max(i - 1, 0)]; d /= np.linalg.norm(d)
             if up is None: up = A(0, 1, 0) if abs(d[1]) < .9 else A(1, 0, 0)

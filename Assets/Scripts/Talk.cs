@@ -7,14 +7,15 @@ public partial class GoreDummy
     public static System.Action<string> Spoke; static Dictionary<string, List<(string id, string text)>> book; static string lastLine; AudioSource voice; Sign words; float wordsLeft, quiet = 1.2f, sawAt = -99, cussAt = -99; float health = 100; int gone; bool hurtBefore;
     /// <summary>What he says right now, or nothing.</summary>
     public string Saying => wordsLeft > 0 ? saying : ""; string saying = ""; public string LastKind { get; private set; } = ""; public int Lines { get; private set; }
-    public bool CanTalk => !Dead && !headGone && !headOff && !headOpen && !Halved && !parts[Chest].cut;
+    public bool CanTalk => !Dead && !Out && !headGone && !headOff && !headOpen && !Halved && !parts[Chest].cut;
     static void Read() { book = new Dictionary<string, List<(string, string)>>(); foreach (var l in Resources.Load<TextAsset>("Voice/lines").text.Split('\n')) { var p = l.Trim().Split('|'); if (p.Length < 2) continue; var k = p[0].TrimEnd('0', '1', '2', '3', '4', '5', '6', '7', '8', '9'); if (!book.TryGetValue(k, out var v)) book[k] = v = new List<(string, string)>(); v.Add((p[0], p[1])); } }
     /// <summary>He says one of the lines of this kind, never the same one twice in a row.</summary>
-    public void Chatter(string kind) { if (!CanTalk) return; if (book == null) Read(); if (!book.TryGetValue(kind, out var all)) return; var l = all[Random.Range(0, all.Count)]; for (int k = 0; k < 9 && l.id == lastLine && all.Count > 1; k++) l = all[Random.Range(0, all.Count)]; lastLine = l.id; Say(kind, l.id, l.text); }
+    public void Chatter(string kind) { if (CanTalk && Pick(kind, out var id, out var text)) Say(kind, id, text); }
+    public static bool Pick(string kind, out string id, out string text) { id = text = ""; if (book == null) Read(); if (!book.TryGetValue(kind, out var all)) return false; var l = all[Random.Range(0, all.Count)]; for (int k = 0; k < 9 && l.id == lastLine && all.Count > 1; k++) l = all[Random.Range(0, all.Count)]; lastLine = id = l.id; text = l.text; return true; }
     void Say(string kind, string id, string text)
     {
         var head = parts[Head].rb.transform; if (!voice) { var g = new GameObject("Voice"); g.transform.SetParent(head, false); g.transform.position = FromRest(Head, new Vector3(0, 1.08f, .10f)); voice = g.AddComponent<AudioSource>(); voice.spatialBlend = .9f; voice.minDistance = 1.1f; voice.maxDistance = 25; voice.playOnAwake = false; words = Sign.Make(null, Vector3.zero, Quaternion.identity, .046f, Color.white, ""); words.name = "What he says"; litter.Add(words.gameObject); }
-        Spoke?.Invoke(id); var c = Resources.Load<AudioClip>("Voice/" + id); voice.Stop(); voice.clip = c; voice.pitch = Random.Range(.97f, 1.03f); voice.Play(); float len = c ? c.length : 2; wordsLeft = len + .5f; quiet = len + 1; saying = text; LastKind = kind; Lines++; words.gameObject.SetActive(true); words.Text = Shop.Wrap(text, 24).Trim(); words.Color = kind is "ow" or "arm" or "mad" ? new Color(1, .55f, .4f) : Color.white;
+        Spoke?.Invoke(id); var c = Resources.Load<AudioClip>("Voice/" + id); voice.Stop(); voice.clip = c; voice.pitch = voicePitch * Random.Range(.97f, 1.03f); voice.Play(); float len = c ? c.length : 2; wordsLeft = len + .5f; quiet = len + 1; saying = text; LastKind = kind; Lines++; words.gameObject.SetActive(true); words.Text = Shop.Wrap(text, 24).Trim(); words.Color = kind is "ow" or "arm" or "mad" ? new Color(1, .55f, .4f) : Color.white;
     }
     void Hush() { if (voice && voice.isPlaying) voice.Stop(); wordsLeft = 0; if (words && words.gameObject.activeSelf) words.gameObject.SetActive(false); }
     /// <summary>Does he see you? You have to be in front of him and not too far away.</summary>

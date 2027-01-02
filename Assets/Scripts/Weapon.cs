@@ -33,7 +33,7 @@ public class Weapon : MonoBehaviour
     /// <summary>A little help: bends a throw toward the dummy or a target when it is nearly on line.</summary>
     public static Vector3 Aim(Vector3 from, Vector3 v, float cone, float range)
     {
-        float best = cone; var r = Vector3.zero; if (DummyStand.I && DummyStand.I.dummy) Try(DummyStand.I.dummy.parts[GoreDummy.Chest].rb.position + Vector3.up * .12f); foreach (var t in Breakable.All) if (t && t.Alive) Try(t.transform.position); return r;
+        float best = cone; var r = Vector3.zero; foreach (var g in GoreDummy.Everyone) Try(g.parts[GoreDummy.Chest].rb.position + Vector3.up * .12f); foreach (var w in Walker.All) if (!w.body) Try(w.Chest + Vector3.up * .12f); foreach (var t in Breakable.All) if (t && t.Alive) Try(t.transform.position); return r;
         void Try(Vector3 p) { float a = Vector3.Angle(v, p - from); if (a < best && (p - from).magnitude < range) { best = a; r = (p - from).normalized; } }
     }
     /// <summary>An empty hand, squeezed, calls back the last weapon you threw.</summary>
@@ -58,7 +58,7 @@ public class Weapon : MonoBehaviour
     /// <summary>Everything that hurts or breaks something goes through here.</summary>
     public static bool Harmful(Collider c, Vector3 p, Vector3 n, Vector3 dir, float damage, float impulse, Harm kind, float size, bool mark, bool through = false)
     {
-        var d = c.GetComponentInParent<GoreDummy>(); if (d) { d.Hit(d.PartOf(c), p, dir, damage, impulse, kind, size, through); Sfx.Play(kind == Harm.Blunt ? Snd.Crack : kind == Harm.Fist ? Snd.Tap : Snd.Squish, p, Mathf.Clamp01(.4f + damage / 50)); return true; }
+        var d = Walker.Real(c, out int part); if (d) { if (d.Street) Walker.Alarm(p); d.Hit(part, p, dir, damage, impulse, kind, size, through); Sfx.Play(kind == Harm.Blunt ? Snd.Crack : kind == Harm.Fist ? Snd.Tap : Snd.Squish, p, Mathf.Clamp01(.4f + damage / 50)); return true; }
         var b = c.GetComponentInParent<Breakable>(); if (b) { b.Hit(p, dir, damage); return true; }
         if (c.attachedRigidbody && !c.attachedRigidbody.isKinematic) c.attachedRigidbody.AddForceAtPosition(dir * impulse, p, ForceMode.Impulse); if (mark) { Fx.I.Sparks(p, n, 7, new Color(1.5f, 1, .5f)); Fx.I.Hole(p, n, c.attachedRigidbody ? c.transform : null); } return false;
     }

@@ -46,7 +46,7 @@ public class Gun : MonoBehaviour
         if (D.fire == "shock") { var c = new[] { new Color(2, .3f, 3), new Color(.3f, .8f, 3), new Color(3, .3f, .2f), new Color(3, 1.2f, .2f), new Color(.3f, 3, .5f), new Color(3, 2, .3f) }; for (int q = 0; q < 6; q++) Fx.I.Line(m, m + (f + Random.insideUnitSphere * .3f) * 3.2f, c[q], .03f, .28f, true); for (int q = 0; q < 18; q++) Fx.I.Puff(m + f * .2f, (f + Random.insideUnitSphere * .45f) * 7, c[q % 6], .16f, .35f); Fx.I.Flash(m, c[0], 22); Sfx.Play(Snd.Thunder, m); Boom.Push(m - f * .25f, 4.2f, D.damage, 55, f, transform); return; }
         if (D.fire == "rail") { Rail(m, f); return; }
         bool me = PlayerLife.I.ShotSelf(m, f, D, Through); if (me) return;
-        float spread = D.spread * (dot ? .6f : 1); shot.Clear(); GoreDummy load = null; int into = 0; float hurt = 0; var mid = Vector3.zero;
+        Ready(m, f); float spread = D.spread * (dot ? .6f : 1); shot.Clear(); GoreDummy load = null; int into = 0; float hurt = 0; var mid = Vector3.zero;
         for (int q = 0; q < D.pellets; q++)
         {
             var dir = Quaternion.AngleAxis(Random.Range(0, 360f), f) * Quaternion.AngleAxis(Random.Range(0, spread) * (D.pellets > 1 ? 1 : .5f), transform.up) * f; if (!First(m - f * .1f, dir, out var hit)) continue;
@@ -54,6 +54,8 @@ public class Gun : MonoBehaviour
         }
         if (!load) return; mid /= shot.Count; int on = into * 2 > shot.Count ? 1 : 0; if (shot.Count >= 4) { load.Buckshot(on, mid, f, hurt, 2.3f * shot.Count, shot); return; } foreach (var p in shot) load.Hit(on, p, f, hurt / shot.Count, 2.3f, Harm.Pellet, .016f);
     }
+    /// <summary>A monkey in the line of fire turns into a real one first, and a loud gun outside makes everybody duck.</summary>
+    void Ready(Vector3 m, Vector3 f) { if (!quiet && Outdoors.I && !Outdoors.Within(m)) Walker.Alarm(m + f * 4); if (Physics.SphereCast(m - f * .1f, D.pellets > 1 ? .12f : .02f, f, out var h, 60, Mask, QueryTriggerInteraction.Ignore) && h.collider.GetComponentInParent<Walker>()) Walker.Real(h.collider, out _); }
     /// <summary>The rail gun goes through everything in its way.</summary>
     void Rail(Vector3 m, Vector3 f)
     {

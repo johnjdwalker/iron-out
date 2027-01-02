@@ -68,7 +68,7 @@ public partial class GoreDummy : MonoBehaviour
             if (damage > 16 && !poke && harm != Harm.Fist) PopEye(ToRest(Head, point).x > 0 ? 0 : 1, dir); else { var r = ToRest(Head, point); if (r.z > .08f && Mathf.Abs(r.y - 1.169f) < .035f && Mathf.Abs(Mathf.Abs(r.x) - .041f) < .03f && (harm != Harm.Fist || p.hurt > 32)) PopEye(r.x > 0 ? 0 : 1, dir); }
         }
         else if (part > 0 && !p.cut && p.hurt > p.tough && !poke && harm != Harm.Blunt && harm != Harm.Fist && !(harm == Harm.Sharp && Cutting)) Sever(part, dir * 1.5f);
-        if (hp <= 0) Die(); Changed?.Invoke(); return true;
+        Dazed(harm, part, damage); if (hp <= 0) Die(); Changed?.Invoke(); return true;
     }
 
     public void Die() { if (Dead) return; Dead = true; hp = 0; muscle = 0; foreach (var p in parts) if (!p.rb.isKinematic) p.rb.WakeUp(); Changed?.Invoke(); }
@@ -342,10 +342,10 @@ public partial class GoreDummy : MonoBehaviour
 
     public void Tick(float dt)
     {
-        if (!ready) return; Drain(dt); Talk(dt); bool limp = Limp;
+        if (!ready) return; Drain(dt); Sleep(dt); Talk(dt); bool limp = Limp;
         if (!limp)
         {
-            if (kind == Kind.Fighter) Think(dt); muscle = Stiff ? 1 : Mathf.MoveTowards(muscle, 1, dt * .55f); var r = parts[Pelvis].rb; float k = Mathf.Lerp(.25f, 1, muscle);
+            if (Street) Panic(dt); else if (kind == Kind.Fighter) Think(dt); muscle = Stiff ? 1 : Mathf.MoveTowards(muscle, 1, dt * .55f); var r = parts[Pelvis].rb; float k = Mathf.Lerp(.25f, 1, muscle);
             r.AddForce(Vector3.ClampMagnitude((home - r.position) * 5200 * k - r.linearVelocity * 420, 2600)); r.AddForce(-Physics.gravity * 34 * k * .9f); Upright(r, homeRot, 520 * k, dt); if (!parts[Chest].cut) Upright(parts[Chest].rb, homeRot * chestRel, 380 * k, dt);
         }
         if (Mathf.Abs(noseNow - nose) > .002f) { noseNow = Mathf.Lerp(noseNow, nose, 1 - Mathf.Exp(-dt * 30)); foreach (var r in new[] { skin, flesh }) { r.SetBlendShapeWeight(0, Mathf.Max(0, noseNow) * 100); r.SetBlendShapeWeight(1, Mathf.Max(0, -noseNow) * 100); } }

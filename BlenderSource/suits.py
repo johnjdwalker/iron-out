@@ -59,14 +59,21 @@ def side(s, c): return lambda P: np.arctan2(Z(P) - c[2], P[..., 0] * s - c[0])  
 def sector(ang, mid, half, r=.07): return lambda P: (np.abs((ang(P) - math.radians(mid) + math.pi) % (2 * math.pi) - math.pi) - math.radians(half)) * r
 def span(f, a, b): return lambda P: np.maximum(a - f(P), f(P) - b)
 ARMHOLE = lambda P: ell(mirror(P), (.262, .872, -.005), (.072, .096, .098))
+def gapped(Q, g):
+    """The gorilla's hand with the fingers apart, so a metal glove has real fingers and not a mitten."""
+    K = DM.HK; q = Q - (DM.WR + DM.DN * .05 * K); L = np.stack([q @ DM.OUTW, q @ DM.DN, q @ DM.FW], -1); d = box(L, (0, 0, 0), A(.014, .040, .040) * K, .016) - g
+    for o, b, l in DM.FING:
+        a = DM.WR + DM.DN * (b - .006) + DM.FW * o * 1.24; e = DM.WR + DM.DN * (b + l) + DM.FW * o * 1.80 - DM.OUTW * .004; m = (a + e) / 2 + DM.OUTW * .006
+        d = sminn(d, DM.path(Q, [a, m, e], [.0108, .0104, .0092]) - g * .5, .004)
+    t0, t1, t2 = DM.thumb(); return sminn(d, DM.path(Q, [t0, t1 + DM.FW * .010, t2 + DM.FW * .024], [.019, .0145, .0118]) - g * .6, .008)
 def sides(it, mat, pad, upper, fore, claws, labels, palm=None, glovecol=SECOND, hot=True):
     for s, n in ((1, "R"), (-1, "L")):
         l, r = sorted((s * .18, s * .47)); K = DM.HK
         it.part(plate("Shoulder" + n, pad(s), (l, .74, -.155), (r, 1.06, .155), mat, .0048, .20), "Shoulder" + n, labels[0] + " " + n, [(s * .31, .90, .10)], hot=hot)
         l, r = sorted((s * .25, s * .46)); it.part(plate("Gauntlet" + n, fore(s), (l, .20, -.150), (r, .52, .085), mat, .0046, .20), "Gauntlet" + n, labels[1] + " " + n, [(s * .34, .44, .03)], hot=hot)
         l, r = sorted((s * .13, s * .46)); it.part(plate("Arm" + n, upper(s), (l, .44, -.16), (r, .98, .12), mat, .0048, .20), "Arm" + n, labels[2] + " " + n, [(s * .31, .66, .06)], hot=hot)
-        m = lambda P, s=s: P * A(s, 1, 1); tips = [(DM.WR + (DM.DN * (b + l - .006) + DM.FW * o) * K, DM.WR + (DM.DN * (b + l + .020) + DM.FW * o) * K - DM.OUTW * .005) for o, b, l in ((.028, .088, .070), (.010, .092, .078), (-.009, .089, .073), (-.027, .082, .058))] if claws else []
-        gl = lambda P, m=m: sminn(DM.hand(m(P)) - .0034, cap(m(P), DM.WR + A(0, .012, -.002), (.342, .232, -.018), .042, .046), .016)
+        m = lambda P, s=s: P * A(s, 1, 1); tips = [(DM.WR + (DM.DN * (b + l - .006) + DM.FW * o * 1.80) * K, DM.WR + (DM.DN * (b + l + .020) + DM.FW * o * 1.90) * K - DM.OUTW * .005) for o, b, l in ((.028, .088, .070), (.010, .092, .078), (-.009, .089, .073), (-.027, .082, .058))] if claws else []
+        gl = lambda P, m=m: sminn(gapped(m(P), .0034), cap(m(P), DM.WR + A(0, .012, -.002), (.342, .232, -.018), .042, .046), .016)
         def glove(P, gl=gl, m=m, tips=tips):
             S = Sculpt(P); d = gl(P); o = m(P) - DM.WR; x = o @ DM.DN; h = o @ DM.OUTW; f = o @ DM.FW; up = st((h - .004) / .010); g = 0; al = np.full(d.shape, float(under_glove)); rgb = np.full(d.shape, .16 if palm is None else .2)
             back = np.maximum(np.maximum(.016 * K - x, x - .080 * K), np.abs(f + .001) - .036 * K); s1 = st(-back / .004) * up; cuff = np.maximum(-.088 - x, x + .022); s2 = st(-cuff / .004); lift = .0042 * s1 + .0036 * s2; al = np.where((back < 0) & (h > .006), glovecol, al); al = np.where(cuff < 0, MAIN, al); rgb = np.where(((back < 0) & (h > .006)) | (cuff < 0), 1., rgb)
@@ -96,7 +103,7 @@ def eyes3(it, x, y, w, h, t, z, label="EYE LENSES"):
 hp = lambda P: mirror(P) - H0
 
 def Suit():
-    it = Item("Suit", "POWER ARMOR", kind="suit", mass=9, damage=40, power="blaster", colors=["Purple", "Orange"]); harness(it); lo, hi = H0 - A(.15, .155, .17), H0 + A(.15, .19, .18)
+    it = Item("Suit", "POWER ARMOR", kind="suit", mass=9, damage=40, power="blaster", colors=["Red", "Gold"]); harness(it); lo, hi = H0 - A(.15, .155, .17), H0 + A(.15, .19, .18)
     face = lambda P: poly([(0, -.118), (.040, -.112), (.064, -.066), (.072, -.010), (.088, .040), (.070, .088), (.030, .100), (.018, .074), (0, .074)])(P - A(0, H0[1], 0)); fr = lambda P: H0[2] + .035 - Z(P); facer = both(face, fr)
     def hel(P):
         Q = hp(P); d = skull(Q); return sminn(d, ell(Q, (.112, .004, -.012), (.016, .036, .036)), .008)

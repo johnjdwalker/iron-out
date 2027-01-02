@@ -34,13 +34,13 @@ public class Hand : MonoBehaviour
     void Close()
     {
         var gun = other.held ? other.held.GetComponent<Gun>() : null; if (gun && gun.re && gun.re.Take(this)) return; if (AmmoBelt.I && AmmoBelt.I.Give(this)) return;
-        var victim = DummyStand.I ? DummyStand.I.dummy : null; if (victim && (eye = victim.EyeNear(Fingers, .075f)) >= 0) { eyeOf = victim; Buzz(.5f, .05f); Sfx.Play(Snd.Squish, Fingers, .5f, 1.4f); return; }
+        var victim = GoreDummy.Nearest(Palm); if (victim && (eye = victim.EyeNear(Fingers, .075f)) >= 0) { eyeOf = victim; Buzz(.5f, .05f); Sfx.Play(Snd.Squish, Fingers, .5f, 1.4f); return; }
         int o = victim ? victim.OrganNear(Vector3.Lerp(Palm, Fingers, .35f), other.dummy == victim ? .05f : .075f) : -1; if (o >= 0) { victim.TakeOrgan(o).Take(this); Buzz(.7f, .08f); return; }
         int n = Physics.OverlapSphereNonAlloc(Palm, .11f, hits, LayerMask.GetMask("Grab", "Dummy"), QueryTriggerInteraction.Ignore); Grab best = null; float bd = 9; GoreDummy bodyHit = null; int part = -1; float pd = 9; Vector3 at = default;
         for (int k = 0; k < n; k++)
         {
             var c = hits[k]; var p = c.ClosestPoint(Palm); float d = (p - Palm).magnitude; var gr = c.GetComponentInParent<Grab>(); if (gr) { d += (c.bounds.center - Palm).magnitude * .12f; /* of two things lying side by side you get the one your hand is on */ if (!gr.locked && (gr.allow == null || gr.allow(this)) && d < bd) { bd = d; best = gr; } continue; }
-            var b = c.GetComponentInParent<GoreDummy>(); if (b && d < pd) { pd = d; bodyHit = b; part = b.PartOf(c); at = p; }
+            var b = c.GetComponentInParent<GoreDummy>(); if (!b && !best && c.GetComponentInParent<Walker>()) { b = Walker.Real(c, out int wp); if (b && d < pd) { pd = d; bodyHit = b; part = wp; at = p; } continue; } if (b && d < pd) { pd = d; bodyHit = b; part = b.PartOf(c); at = p; }
         }
         if (best) best.Take(this); else if (part >= 0) { dummy = bodyHit; dummyPart = part; dummyAt = dummy.parts[part].rb.transform.InverseTransformPoint(at); dummy.Hold(part, 1); effort = Vector3.zero; if (other.dummy == dummy) span = other.span = Span(); Buzz(.5f, .05f); } else own = PlayerLife.I.TakeOwn(this);
     }
@@ -70,9 +70,9 @@ public class Hand : MonoBehaviour
     /// <summary>A fast empty hand is a punch. It counts once, then the hand has to slow down or pull back.</summary>
     void Punch()
     {
-        if (held || dummy || eyeOf || own || rack || Time.time < punchAgain || PlayerLife.I.Lost(this)) return; float v = Velocity.magnitude; if (v < 1.5f) return; int n = Physics.OverlapSphereNonAlloc(Palm + transform.forward * .05f, .075f, hits, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore); GoreDummy who = null; Collider on = null; float bd = 9; var me = Palm; Vector3 at = default;
-        for (int k = 0; k < n; k++) { var b = hits[k].GetComponentInParent<GoreDummy>(); if (!b) continue; var p = hits[k].ClosestPoint(me); float d = (p - me).magnitude; if (d < bd) { bd = d; who = b; on = hits[k]; at = p; } }
-        if (!who || Vector3.Dot(Velocity, on.bounds.center - me) < 0) return; var dir = Velocity / v; if (bd < .01f && on.Raycast(new Ray(me - dir * .4f, dir), out var h, .6f)) at = h.point; punchAgain = Time.time + .22f; Punched = Mathf.Clamp(v * 2.4f, 3.5f, 12) * (PlayerBody.I && PlayerBody.I.suit ? 1.6f : 1);
+        if (held || dummy || eyeOf || own || rack || Time.time < punchAgain || PlayerLife.I.Lost(this)) return; float v = Velocity.magnitude; if (v < 1.5f) return; int n = Physics.OverlapSphereNonAlloc(Palm + transform.forward * .05f, .075f, hits, LayerMask.GetMask("Dummy"), QueryTriggerInteraction.Ignore); Component any = null; Collider on = null; float bd = 9; var me = Palm; Vector3 at = default;
+        for (int k = 0; k < n; k++) { Component b = hits[k].GetComponentInParent<GoreDummy>(); if (!b) b = hits[k].GetComponentInParent<Walker>(); if (!b) continue; var p = hits[k].ClosestPoint(me); float d = (p - me).magnitude; if (d < bd) { bd = d; any = b; on = hits[k]; at = p; } }
+        if (!any || Vector3.Dot(Velocity, on.bounds.center - me) < 0) return; var dir = Velocity / v; if (bd < .01f && on.Raycast(new Ray(me - dir * .4f, dir), out var h, .6f)) at = h.point; var who = Walker.Real(on, out int onPart); if (!who) return; if (who.Street) Walker.Alarm(at); punchAgain = Time.time + .22f; Punched = Mathf.Clamp(v * 2.4f, 3.5f, 12) * (PlayerBody.I && PlayerBody.I.suit ? 1.6f : 1);
         if (PlayerBody.I.suit && PlayerBody.I.suit.def.power == "pulse" && grip < .5f)   // the cat suit's claws: three cuts side by side
         {
             var s = transform.right * .022f; int w = who.PartOf(on); who.Hit(w, at, dir, Punched * 1.5f, v * 1.5f, Harm.Sharp, .020f); who.Hit(w, at + s, dir, 2, 0, Harm.Sharp, .018f); who.Hit(w, at - s, dir, 2, 0, Harm.Sharp, .018f); Sfx.Play(Snd.Squish, at); Buzz(.9f, .07f); return;

@@ -18,7 +18,7 @@ public class Mirror : MonoBehaviour
     void LateUpdate()
     {
         var p = PlayerBody.I; var e = transform.InverseTransformPoint(p.head.position); On = Always || e.z > .06f && e.z < 4.5f && Mathf.Abs(e.x) < 3.5f && Vector3.Dot(p.head.forward, (transform.position - p.head.position).normalized) > .25f; cam.enabled = twin.enabled = On; block.SetFloat(Lit, On ? 1 : 0); block.SetTexture(Tex, Picture); glass.SetPropertyBlock(block); if (!On) return;
-        twin.sharedMaterial = p.skin.sharedMaterial; for (int k = 0; k < 7; k++) twin.SetBlendShapeWeight(k, p.skin.GetBlendShapeWeight(k)); p.skin.GetPropertyBlock(wounds); twin.SetPropertyBlock(wounds); Aim(e);
+        twin.sharedMaterial = p.skin.sharedMaterial; for (int k = 0; k < twin.sharedMesh.blendShapeCount; k++) twin.SetBlendShapeWeight(k, p.skin.GetBlendShapeWeight(k)); p.skin.GetPropertyBlock(wounds); twin.SetPropertyBlock(wounds); Aim(e);
     }
     /// <summary>Lines the picture up with the edges of the glass, seen from the reflected eye.</summary>
     void Aim(Vector3 e) { float n = Mathf.Max(e.z, .06f); cam.transform.localPosition = new Vector3(e.x, e.y, -n); cam.transform.localRotation = Quaternion.identity; cam.nearClipPlane = n; cam.farClipPlane = n + 14; cam.projectionMatrix = Matrix4x4.Frustum(-size.x / 2 - e.x, size.x / 2 - e.x, -size.y / 2 - e.y, size.y / 2 - e.y, n, n + 14); }
