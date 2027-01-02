@@ -75,14 +75,14 @@ def sides(it, mat, pad, upper, fore, claws, labels, palm=None, glovecol=SECOND, 
         m = lambda P, s=s: P * A(s, 1, 1); tips = [(DM.WR + (DM.DN * (b + l - .006) + DM.FW * o * 1.80) * K, DM.WR + (DM.DN * (b + l + .020) + DM.FW * o * 1.90) * K - DM.OUTW * .005) for o, b, l in ((.028, .088, .070), (.010, .092, .078), (-.009, .089, .073), (-.027, .082, .058))] if claws else []
         gl = lambda P, m=m: sminn(gapped(m(P), .0034), cap(m(P), DM.WR + A(0, .012, -.002), (.342, .232, -.018), .042, .046), .016)
         def glove(P, gl=gl, m=m, tips=tips):
-            S = Sculpt(P); d = gl(P); o = m(P) - DM.WR; x = o @ DM.DN; h = o @ DM.OUTW; f = o @ DM.FW; up = st((h - .004) / .010); g = 0; al = np.full(d.shape, float(under_glove)); rgb = np.full(d.shape, .16 if palm is None else .2)
+            S = Sculpt(P); d = gl(P); o = m(P) - DM.WR; x = o @ DM.DN; h = o @ DM.OUTW; f = o @ DM.FW; up = st((h - .004) / .010); g = 0; al = np.full(d.shape, 1.); rgb = np.full(d.shape, .74 if it.d["name"] == "Suit" else .30)
             back = np.maximum(np.maximum(.016 * K - x, x - .080 * K), np.abs(f + .001) - .036 * K); s1 = st(-back / .004) * up; cuff = np.maximum(-.088 - x, x + .022); s2 = st(-cuff / .004); lift = .0042 * s1 + .0036 * s2; al = np.where((back < 0) & (h > .006), glovecol, al); al = np.where(cuff < 0, MAIN, al); rgb = np.where(((back < 0) & (h > .006)) | (cuff < 0), 1., rgb)
             for a, b in ((.090, .114), (.122, .140), (.147, .170)):
                 seg = np.maximum(a * K - x, x - b * K); q = st(-seg / .003) * up; lift = lift + .0026 * q; on = (seg < 0) & (h > .003); al = np.where(on, MAIN, al); rgb = np.where(on, 1., rgb)
             S.d = d - lift
             for a, b in tips: q = cap(m(P), a, b, .0078, .0020); on = q < S.d; S.d = np.minimum(S.d, q); al = np.where(on, 0., al); rgb = np.where(on, 1.25, rgb)
             S.c[..., :3] = rgb[..., None]; S.c[..., 3] = al; return S.res()
-        under_glove = BARE; hl, hh = A(.27, -.04, -.08), A(.43, .245, .31); hl, hh = (hl, hh) if s > 0 else (A(-hh[0], hl[1], hl[2]), A(-hl[0], hh[1], hh[2]))
+        under_glove = BARE; hl, hh = A(.245, -.05, -.10), A(.49, .245, .34); hl, hh = (hl, hh) if s > 0 else (A(-hh[0], hl[1], hl[2]), A(-hl[0], hh[1], hh[2]))
         it.part(sculpt("Glove" + n, glove, hl, hh, .0032, mat, .30, ao=.012), "Glove" + n, labels[3] + " " + n, [(s * .345, .20, .045)])
         if palm:
             pc = DM.WR + DM.DN * .050 * K; t = 0.

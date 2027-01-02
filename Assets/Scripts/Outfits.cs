@@ -27,7 +27,7 @@ public class Outfits : MonoBehaviour
     void Drop() { if (!Item) return; Item.LetGo(); Destroy(Item.gameObject); Item = null; again = Time.time + .4f; }
     void Update()
     {
-        if (!P) return; if (On >= 0 && P.suit) { Off(); return; } fatNow = Mathf.MoveTowards(fatNow, Fat, Time.deltaTime * (Fat > fatNow ? .5f : 3)); float wob = fatNow * 100 + (chew > 0 ? Mathf.Sin(Time.time * 22) * 2.5f : 0); if (P.skin.sharedMesh.blendShapeCount > 7) P.skin.SetBlendShapeWeight(7, Mathf.Max(0, wob)); if (belly) belly.SetBlendShapeWeight(0, Mathf.Max(0, wob)); if (chew > 0) chew -= Time.deltaTime;
+        if (!P) return; if (On >= 0 && P.suit) { Off(); return; } fatNow = Mathf.MoveTowards(fatNow, Fat, Time.deltaTime * (Fat > fatNow ? .5f : 3)); float wob = fatNow * 100 + (chew > 0 ? Mathf.Sin(Time.time * 22) * 2.5f : 0); if (P.skin.sharedMesh.blendShapeCount > 7) P.skin.SetBlendShapeWeight(7, Mathf.Max(0, wob)); if (P.skin.sharedMesh.blendShapeCount > 8) P.skin.SetBlendShapeWeight(8, On >= 0 ? 100 : 0); if (belly) belly.SetBlendShapeWeight(0, Mathf.Max(0, wob)); if (chew > 0) chew -= Time.deltaTime;
         var h = P.right; bool has = On >= 0 && All[On].file is "Builder" or "BigGuy"; if (!has) return; if (h.BDown && Holding && (!h.held || h.held == Item)) { away = !away; if (away) Drop(); }
         if (Item && (Vehicle.Mine || PlayerLife.I.Lost(h) || !Item.Held)) Drop(); if (!Item && !away && Holding && !Vehicle.Mine && !h.held && !h.dummy && h.grip < .4f && Time.time > again && !PlayerLife.I.Lost(h)) Make(h); if (Item && All[On].file == "BigGuy") Eat(h);
     }
@@ -35,7 +35,7 @@ public class Outfits : MonoBehaviour
     {
         GameObject g; if (All[On].file == "Builder") { Tool from = null; foreach (var t in FindObjectsByType<Tool>(FindObjectsSortMode.None)) if (t.kind == ToolKind.Hammer) from = t; if (!from) return; g = Instantiate(from.gameObject); g.name = "Your hammer"; }
         else { g = Instantiate(Resources.Load<GameObject>("Outfits/Donut")); g.name = "Donut"; bites = 0; Bitten(g); }
-        g.transform.position = h.Palm; Item = g.GetComponent<Grab>(); Item.sticky = true; Item.Take(h);
+        Item = g.GetComponent<Grab>(); g.transform.position = Item.rb.position = h.Palm; Item.sticky = true; Item.Take(h);
     }
     void Bitten(GameObject g) { foreach (Transform t in g.transform) t.gameObject.SetActive(t.name.EndsWith(bites.ToString())); }
     void Eat(Hand h)

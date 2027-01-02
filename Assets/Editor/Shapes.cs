@@ -1,4 +1,5 @@
 using System;
+using System.Linq;
 using UnityEngine;
 
 /// <summary>Moving fingers and the bent nose: shapes the skin and the metal gloves can blend to.</summary>
@@ -54,6 +55,9 @@ public static class Shapes
         float f = side == "L" ? -1 : 1; var v = m.vertices; var w = new BoneWeight[v.Length]; var ax = ((SH - EL).normalized - (WR - EL).normalized).normalized; for (int i = 0; i < v.Length; i++) { float a = Smooth(-.075f, .075f, Vector3.Dot(new Vector3(v[i].x * f, v[i].y, v[i].z) - EL, ax)); w[i] = new BoneWeight { boneIndex0 = 0, weight0 = a, boneIndex1 = 1, weight1 = 1 - a }; }
         m.boneWeights = w; m.bindposes = new[] { Matrix4x4.Translate(-new Vector3(SH.x * f, SH.y, SH.z)), Matrix4x4.Translate(-new Vector3(EL.x * f, EL.y, EL.z)) };
     }
+    /// <summary>The fur pressed flat under clothes, so none of it comes through.</summary>
+    public static Vector3 Pressed(Vector3 p, Vector3 n) { float x = Mathf.Abs(p.x); var q = new Vector3(x, p.y, p.z); var ab = EL - SH; float t = Vector3.Dot(q - SH, ab) / ab.sqrMagnitude; float arm = Smooth(.20f, .26f, x) * (1 - Smooth(.50f, .60f, t)), body = (1 - Smooth(.22f, .27f, x)) * Smooth(.40f, .46f, p.y) * (1 - Smooth(.90f, .96f, p.y)); return -n * (.020f * Mathf.Max(arm, body)); }
+    public static void AddPressed(Mesh m) { var v = m.vertices; var n = m.normals; m.AddBlendShapeFrame("Pressed", 100, v.Select((p, i) => Pressed(p, n[i])).ToArray(), null, null); }
     /// <summary>A belly that gets rounder and rounder.</summary>
     public static void AddFat(Mesh m)
     {

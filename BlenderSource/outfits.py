@@ -12,7 +12,7 @@ def body(P): return sminn(torsoM(P, .6), bellyM(P, .003), .02)
 def rgb(S, c, where=None):
     c = np.broadcast_to(np.array(c, float), S.c[..., :3].shape) if not isinstance(c, np.ndarray) or c.ndim == 1 else c
     S.c[..., :3] = c if where is None else np.where(where[..., None], c, S.c[..., :3])
-def folds(P, k=1.): return .0028 * k * noise(P * A(1, .55, 1), 34) + .0016 * k * noise(P, 75, 3)
+def folds(P, k=1.): return .0032 * k * noise(P * A(1, .40, 1), 30)
 def shirt(name, paint, out=.014, lo=.335, sleeve=True, neck=.974, front=None, arm=.300, tank=False, extra=None):
     """A piece of clothing around the chest and belly: paint gets the points and the shape and gives the colors."""
     hole = (lambda P: ell(mirror(P), (.262, .880, -.005), (.090, .130, .115))) if tank else (lambda P: ell(mirror(P), (.290, .872, -.005), (.060, .088, .092)))
@@ -20,7 +20,7 @@ def shirt(name, paint, out=.014, lo=.335, sleeve=True, neck=.974, front=None, ar
         S = Sculpt(P); b = body(P); d = b - out - folds(P) * st((.95 - Y(P)) / .1); d = d - .006 * np.exp(-((Y(P) - lo - .016) / .010) ** 2)
         nk = ell(P, (0, neck + .060, .035), (.108, .082 if not tank else .135, .118)); d = d - .004 * np.exp(-((nk - .007) / .006) ** 2)
         if extra: d = np.minimum(d, extra(P, b))
-        w = np.maximum(d, -(b - out + .010)); w = smaxx(w, lo - Y(P), .004); w = smaxx(w, -nk, .004); w = smaxx(w, -hole(P), .005); w = np.maximum(w, Y(P) - 1.005)
+        w = np.maximum(d, -(b - out + .020)); w = smaxx(w, lo - Y(P), .004); w = smaxx(w, -nk, .004); w = smaxx(w, -hole(P), .005); w = np.maximum(w, Y(P) - 1.005)
         if front: w = smaxx(w, -front(P), .004)
         S.d = w; rgb(S, paint(P, d, nk)); return S.res()
     sculpt(name, fn, (-.34, lo - .03, -.25), (.34, 1.02, .30), .0062, FABRIC, .17, ao=.03)
@@ -28,7 +28,7 @@ def shirt(name, paint, out=.014, lo=.335, sleeve=True, neck=.974, front=None, ar
     for s, n in ((1, "R"), (-1, "L")):
         l, r = sorted((s * .17, s * .47)); al = along(s)
         def fn2(P, s=s, al=al):
-            S = Sculpt(P); b = armM(P, s, 0); a = al(P); d = b - out * .85 - folds(P, .8) - .004 * np.exp(-((a - arm + .010) / .006) ** 2); w = np.maximum(d, -(b - out * .85 + .009)); w = smaxx(w, a - arm, .004); w = smaxx(w, .175 - X(P) - .12 * (Y(P) - .86), .004); S.d = w; rgb(S, paint(P, d, a * 0 + 1)); return S.res()
+            S = Sculpt(P); b = armM(P, s, 0); a = al(P); d = b - out * .85 - folds(P, .8) - .004 * np.exp(-((a - arm + .010) / .006) ** 2); w = np.maximum(d, -(b - out * .85 + .018)); w = smaxx(w, a - arm, .004); w = smaxx(w, .175 - X(P) - .12 * (Y(P) - .86), .004); S.d = w; rgb(S, paint(P, d, a * 0 + 1)); return S.res()
         sculpt("Arm" + n, fn2, (l, .48, -.17), (r, 1.0, .14), .0062, FABRIC, .17, ao=.03)
 def cloth(c, v=.16):
     c = A(*c); return lambda P, d, nk: c * (1 + v * noise(P, 120))[..., None]
@@ -75,7 +75,7 @@ def shades(name, dark):
     h.build(name, smooth=50)
 WHITE_ = "Card"
 def Nerd():
-    def paint(P, d, nk): c = cloth((.60, .64, .70), .05)(P, d, nk); g = ((np.abs((P[..., 0]) % .032 - .016) < .0012) | (np.abs(Y(P) % .032 - .016) < .0012)); c[g] = (.16, .24, .46); pl = (np.abs(X(P)) < .016) & (Z(P) > .03) & (nk != 1); c[pl] = (.66, .68, .72); return c
+    def paint(P, d, nk): c = cloth((.42, .55, .74), .04)(P, d, nk); pl = (np.abs(X(P)) < .016) & (Z(P) > .03) & (nk != 1); c[pl] = (.50, .62, .80); return c
     shirt("Shirt", paint, out=.013, neck=.985, arm=.235); h = Hard()
     def fr(x, y, back=False):
         for z in np.arange(.34, -.3, -.002) if not back else np.arange(-.34, .3, .002):
