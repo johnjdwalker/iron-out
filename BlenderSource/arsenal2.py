@@ -235,7 +235,7 @@ if __name__ == "__main__":
     for f in ALL3:
         if want and f.__name__ not in want: continue
         try:
-            reset(); f(); it = json.load(open(os.path.join(INFO, f.__name__ + ".json"))); print("MADE", f.__name__, len(it["parts"]), sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"))
+            reset(); items.gunmode(f.__name__, globals()); f(); it = json.load(open(os.path.join(INFO, f.__name__ + ".json"))); print("MADE", f.__name__, len(it["parts"]), sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"))
             if not os.environ.get("IRON_NOPIC"):
                 if it["kind"] == "suit": bpy.data.objects["Frame"].hide_render = True
                 shot(f.__name__, it["kind"], it["colors"])

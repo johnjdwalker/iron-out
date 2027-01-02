@@ -19,7 +19,7 @@ def barrel(h, y, z0, z1, r, tip=None, hole=.005, x=0):
 def vents(h, y, z0, n, step, x, size=(.003, .010, .018)): [h.box((s * x, y, z0 + k * step), size, VOID, .001) for s in (1, -1) for k in range(n)]
 def serr(h, y, z0, n, x, step=.0055, hh=.02): [h.box((s * x, y, z0 + k * step), (.0015, hh, .0022), BLACK, .0004) for s in (1, -1) for k in range(n)]
 def mag(h, y, z, n, w=.021, d=.056, curve=.0012, lean=2.2, mat=DARK):
-    for k in range(n): h.box((0, y - k * .026, z + curve * k * k), (w, .031, d), mat, .003, (-k * lean, 0, 0))
+    bend(h, [(y + .015 - k * .026, z + curve * k * k) for k in range(n + 1)], w, d, mat)
     k = n - .45; h.box((0, y - k * .026, z + curve * k * k), (w + .004, .010, d + .006), BLACK, .002, (-k * lean, 0, 0))
 def drum(h, y, z, r, w):
     h.lathe([(0, -w / 2), (r * .9, -w / 2), (r, -w / 2 + .006), (r, w / 2 - .006), (r * .9, w / 2), (0, w / 2)], DARK, 36, "z", (0, y, z)); [ring(h, r * .45, r * .55, s, .003, STEEL, "z", 30, .001, (0, y, z)) for s in (w / 2, -w / 2 - .003)]
@@ -236,7 +236,7 @@ if __name__ == "__main__":
     for f in ALL2:
         if want and f.__name__ not in want: continue
         try:
-            reset(); f(); it = json.load(open(os.path.join(INFO, f.__name__ + ".json"))); print("MADE", f.__name__, len(it["parts"]), sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"))
+            reset(); items.gunmode(f.__name__, globals()); f(); it = json.load(open(os.path.join(INFO, f.__name__ + ".json"))); print("MADE", f.__name__, len(it["parts"]), sum(len(o.data.polygons) for o in bpy.data.objects if o.type == "MESH"))
             if not os.environ.get("IRON_NOPIC"): shot(f.__name__, it["kind"], it["colors"])
         except Exception as e: import traceback; traceback.print_exc(); bad.append(f.__name__)
     print("BROKEN", bad)

@@ -10,6 +10,8 @@ public class Shop : MonoBehaviour
     public bool[] wired; public ItemDef Def => ItemDef.All[index]; public Weapon last; public int c1 = 0, c2 = 1; Material holo, glowM, wireM, beadM; string note = ""; float noteLeft; public bool Done { get; private set; } /// <summary>Everything was despawned: nothing on the shelves and no names.</summary>
     public bool Empty { get; private set; } public float Pulse => .6f + .4f * Mathf.Sin(Time.time * 5);
 
+    static int homemade = -1; /// <summary>Do you press the parts yourself, or do they wait on the shelves?</summary>
+    public static bool Homemade { get { if (homemade < 0) homemade = PlayerPrefs.GetInt("build.homemade", 1); return homemade == 1; } set { homemade = value ? 1 : 0; if (!Application.isBatchMode) { PlayerPrefs.SetInt("build.homemade", homemade); PlayerPrefs.Save(); } } }
     void Awake() => I = this;
     void Start() { holo = Resources.Load<Material>("Hologram"); glowM = Resources.Load<Material>("Glow"); wireM = Resources.Load<Material>("Wire"); beadM = Resources.Load<Material>("Bead"); Load(index); Swatches(); }
     public void Say(string s) { note = s; noteLeft = 4; }
@@ -23,9 +25,9 @@ public class Shop : MonoBehaviour
         foreach (var l in labels) if (l) Destroy(l.gameObject); labels.Clear(); foreach (var p in parts) if (p) { p.grab.LetGo(); Destroy(p.gameObject); } foreach (var g in extra) if (g) Destroy(g); foreach (var g in ghosts.Values) if (g) Destroy(g.gameObject); foreach (var g in dots.Values) if (g) Destroy(g); foreach (var g in plugs.Values) if (g) Destroy(g);
         parts.Clear(); extra.Clear(); ghosts.Clear(); dots.Clear(); plugs.Clear();
     }
-    readonly List<Sign> labels = new List<Sign>(); public IEnumerable<Sign> Labels => labels.Where(l => l);
+    static readonly Color Todo = new Color(1, .62f, .2f); readonly List<Sign> labels = new List<Sign>(); public IEnumerable<Sign> Labels => labels.Where(l => l);
     /// <summary>The DESPAWN button: clears the build, all the names, and every finished thing you are not holding or wearing.</summary>
-    public void Despawn() { Tidy(); Clear(); Done = false; Empty = true; last = null; wired = new bool[0]; if (title) title.Text = ""; Sfx.Play(Snd.Hiss, rig.position); Fx.I.Flash(rig.position + Vector3.up * .4f, new Color(.4f, .8f, 1), 8); }
+    public void Despawn() { Tidy(); Metal.Clear(); Clear(); Done = false; Empty = true; last = null; wired = new bool[0]; if (title) title.Text = ""; Sfx.Play(Snd.Hiss, rig.position); Fx.I.Flash(rig.position + Vector3.up * .4f, new Color(.4f, .8f, 1), 8); }
     /// <summary>Removes the finished things you left lying around. What you hold or wear stays.</summary>
     public void Tidy()
     {
@@ -41,7 +43,7 @@ public class Shop : MonoBehaviour
         {
             var g = new GameObject("Hologram " + p.def.name, typeof(MeshFilter), typeof(MeshRenderer)); g.transform.SetParent(rig, false); g.transform.localPosition = p.def.Center + p.model.localPosition; g.GetComponent<MeshFilter>().sharedMesh = p.model.GetComponent<MeshFilter>().sharedMesh; var r = g.GetComponent<MeshRenderer>(); r.sharedMaterials = Enumerable.Repeat(holo, p.body.sharedMaterials.Length).ToArray(); r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.enabled = !p.def.attach; ghosts[p] = r;
         }
-        Shelve(); foreach (var p in parts) p.transform.SetParent(null, true); Destroy(root); c1 = System.Array.FindIndex(ItemDef.Colors, c => c.Item1.Equals(def.colors[0], System.StringComparison.OrdinalIgnoreCase)); c2 = System.Array.FindIndex(ItemDef.Colors, c => c.Item1.Equals(def.colors[1], System.StringComparison.OrdinalIgnoreCase)); Swatches(); if (title) title.Text = def.title; Sfx.Play(Snd.Click, rig.position);
+        Shelve(); foreach (var p in parts) { p.transform.SetParent(null, true); if (Homemade && !p.def.gadget && !p.def.attach) { p.made = false; p.gameObject.SetActive(false); if (p.label) p.label.Color = Todo; } } Destroy(root); c1 = System.Array.FindIndex(ItemDef.Colors, c => c.Item1.Equals(def.colors[0], System.StringComparison.OrdinalIgnoreCase)); c2 = System.Array.FindIndex(ItemDef.Colors, c => c.Item1.Equals(def.colors[1], System.StringComparison.OrdinalIgnoreCase)); Swatches(); if (title) title.Text = def.title; Sfx.Play(Snd.Click, rig.position);
     }
     /// <summary>Lays the parts out on the shelves, each lying flat, with its name under it.</summary>
     void Shelve()
@@ -73,8 +75,8 @@ public class Shop : MonoBehaviour
         if (Done || Empty) { Words(); return; } BuildPart want = Wanted();
         foreach (var p in parts)
         {
-            if (p.placed || p.def.attach) continue; var at = rig.TransformPoint(p.def.Center); float d = (p.transform.position - at).magnitude; var g = ghosts[p]; g.enabled = true; var b = new MaterialPropertyBlock(); b.SetColor("_Color", p.grab.Held && d < .3f ? new Color(.4f, 2.4f, .9f) : p == want ? new Color(.5f, 1.5f, 3.4f) * Pulse : new Color(.10f, .45f, 1.1f)); g.SetPropertyBlock(b); if (p.label) p.label.Color = p == want ? Color.Lerp(Color.white, new Color(.2f, 1, 1), Pulse) : Color.white;
-            if (!p.onShelf && d < (p.grab.Held ? .07f : Mathf.Clamp(p.body.bounds.extents.magnitude * .9f, .22f, .38f))) TryPlace(p); else if (!p.onShelf && !p.grab.Held && p.transform.position.y < -1) Home(p);
+            if (p.placed || p.def.attach) continue; var at = rig.TransformPoint(p.def.Center); float d = (p.transform.position - at).magnitude; var g = ghosts[p]; g.enabled = true; var b = new MaterialPropertyBlock(); b.SetColor("_Color", p.grab.Held && d < .3f ? new Color(.4f, 2.4f, .9f) : p == want ? new Color(.5f, 1.5f, 3.4f) * Pulse : new Color(.10f, .45f, 1.1f)); g.SetPropertyBlock(b); if (p.label) p.label.Color = !p.made ? Color.Lerp(Todo, new Color(1, 1, .3f), p == want ? Pulse : 0) : p == want ? Color.Lerp(Color.white, new Color(.2f, 1, 1), Pulse) : Color.white;
+            if (!p.made) continue; if (!p.onShelf && d < (p.grab.Held ? .07f : Mathf.Clamp(p.body.bounds.extents.magnitude * .9f, .22f, .38f))) TryPlace(p); else if (!p.onShelf && !p.grab.Held && p.transform.position.y < -1) Home(p);
         }
         Words();
     }
@@ -129,14 +131,14 @@ public class Shop : MonoBehaviour
     /// <summary>Skips the work, for when you only want to play with it.</summary>
     bool machine; public void AutoBuild()
     {
-        if (Done) { Load(index); return; } if (Empty) Load(index); int mine = parts.Count(p => !p.def.attach && p.placed), all = Mathf.Max(1, parts.Count(p => !p.def.attach)); machine = mine < all; foreach (var p in parts) { if (p.def.attach) continue; if (!p.shaped) p.Strike(1); p.heat = 0; if (!p.placed) TryPlace(p); for (int k = 0; k < p.welds.Length; k++) { p.welds[k] = Mathf.Min(p.welds[k], .999f); while (p.welds[k] < 1) Weld(rig.TransformPoint(p.def.Weld(k)), .2f); } p.Paint(A, B); }
+        if (Done) { Load(index); return; } if (Empty) Load(index); int mine = parts.Count(p => !p.def.attach && p.placed), all = Mathf.Max(1, parts.Count(p => !p.def.attach)); machine = mine < all; foreach (var p in parts) { if (p.def.attach) continue; if (!p.made) { p.made = true; p.gameObject.SetActive(true); } if (!p.shaped) p.Strike(1); p.heat = 0; if (!p.placed) TryPlace(p); for (int k = 0; k < p.welds.Length; k++) { p.welds[k] = Mathf.Min(p.welds[k], .999f); while (p.welds[k] < 1) Weld(rig.TransformPoint(p.def.Weld(k)), .2f); } p.Paint(A, B); }
         for (int k = 0; k < wired.Length; k++) if (!wired[k]) Connect(P(Def.wires[k * 2]), P(Def.wires[k * 2 + 1])); PowerUp(); machine = false;
     }
 
     BuildPart Wanted() => parts.Find(p => !p.placed && p.def.Base) ?? parts.Find(p => !p.placed && !p.def.attach && p.grab.Held) ?? parts.Find(p => !p.placed && !p.def.attach);
     public string Step()
     {
-        var p = Wanted(); if (p) return p.shaped ? $"Get the {p.def.label} from the shelf and put it on the blue hologram." : p.onAnvil && global::Press.I && global::Press.I.part == p && p.heat > .15f ? "Push the green PRESS button." : p.onAnvil && p.heat >= .15f ? "Hit it with the HAMMER. It hangs on the anvil. Hits count double when the ring is small." : p.heat > .5f ? $"The {p.def.label} is glowing. Put it on the ANVIL or in the PRESS." : $"Get the {p.def.label} and hold it in the FORGE until it glows.";
+        var p = Wanted(); if (p && !p.made) { var (sh, cm) = ShapeMesh.Closest(p.Mesh); return $"Make the {p.def.label} at the PART MAKER: a {ShapeMesh.Names[(int)sh]}, {cm} cm."; } if (p) return p.shaped ? $"Get the {p.def.label} and put it on the blue hologram." : p.onAnvil && global::Press.I && global::Press.I.part == p && p.heat > .15f ? "Push the green PRESS button." : p.onAnvil && p.heat >= .15f ? "Hit it with the HAMMER. It hangs on the anvil. Hits count double when the ring is small." : p.heat > .5f ? $"The {p.def.label} is glowing. Put it on the ANVIL or in the PRESS." : $"Get the {p.def.label} and hold it in the FORGE until it glows.";
         int w = parts.Sum(q => q.welds.Count(x => x < 1)); if (w > 0) return $"Hold the TORCH on the yellow dots. {w} left."; for (int k = 0; k < wired.Length; k++) if (!wired[k]) return $"Use the WIRE GUN. Connect the {P(Def.wires[k * 2]).def.label} to the {P(Def.wires[k * 2 + 1]).def.label}."; return "Everything is in place. Press POWER UP!";
     }
     public static string Wrap(string s, int n) { var o = new System.Text.StringBuilder(); int c = 0; foreach (var w in s.Split(' ')) { if (c + w.Length > n) { o.Append('\n'); c = 0; } o.Append(w).Append(' '); c += w.Length + 1; } return o.ToString(); }

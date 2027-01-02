@@ -26,7 +26,8 @@ def ring(h, r0, r1, y, t, mat, axis="z", seg=48, bevel=.003, at=(0, 0, 0)):
     b = bevel; return h.lathe([(r0, y), (r0, y + t - b), (r0 + b, y + t), (r1 - b, y + t), (r1, y + t - b), (r1, y)], mat, seg, axis, at, closed=True)
 def bolt(h, p, axis="z", r=.006, mat=STEEL, l=.004):
     d = dict(x=A(1, 0, 0), y=A(0, 1, 0), z=A(0, 0, 1)).get(axis, axis); return h.rod(p, A(*p) + A(*d) * l, r, mat, seg=6)
-def prism(h, pts, z0, z1, mat, plane="xy", color=(1, 1, 1)):
+def prism(h, pts, z0, z1, mat, plane="xy", color=(1, 1, 1)): return h.prism(pts, z0, z1, mat, plane, color) if hasattr(h, "soft") else flat(h, pts, z0, z1, mat, plane, color)
+def flat(h, pts, z0, z1, mat, plane="xy", color=(1, 1, 1)):
     """A flat outline with thickness."""
     n = len(pts); f = (lambda u, v, w: (u, v, w)) if plane == "xy" else (lambda u, v, w: (w, v, u)) if plane == "zy" else (lambda u, v, w: (u, w, v))
     V = [f(u, v, z0) for u, v in pts] + [f(u, v, z1) for u, v in pts]
@@ -209,11 +210,18 @@ def Tyrant():
 
 # ---------------------------------------------------------------- guns: barrel towards +z, game props with simple solid insides
 def grip_(h, z, y, w=.028, l=.10, lean=17, mat=RUBBER):
+    if hasattr(h, "soft"): return h.grip(z, y, w, l, lean, mat)
     r = math.radians(lean); h.box((0, y - l / 2 * math.cos(r), z - l / 2 * math.sin(r)), (w, l, .046), mat, .008, (lean, 0, 0))
     for k in range(7): c = (0, y - (.02 + k * .011) * math.cos(r), z - (.02 + k * .011) * math.sin(r)); h.box(c, (w + .0025, .0035, .034), BLACK, .001, (lean, 0, 0))
 def rail(h, z0, z1, y, mat=BLACK):
+    if hasattr(h, "soft"): return h.rail(z0, z1, y, mat)
     h.box((0, y, (z0 + z1) / 2), (.021, .006, z1 - z0), mat, .0015); n = int((z1 - z0) / .010); [h.box((0, y + .0045, z0 + .005 + k * (z1 - z0) / n), (.021, .005, .0055), mat, .0008) for k in range(n)]
-def guard(h, z0, z1, y, d=.030): h.tube([(0, y, z0), (0, y - d * .8, z0 + .004), (0, y - d, z0 + .014), (0, y - d, z1 - .012), (0, y - d * .7, z1 - .002), (0, y, z1)], .0034, BLACK, seg=6, flat=1.7); h.tube([(0, y, (z0 + z1) / 2 + .004), (0, y - d * .45, (z0 + z1) / 2 + .001), (0, y - d * .75, (z0 + z1) / 2 + .008)], .0030, STEEL, seg=6, flat=1.5)
+def guard(h, z0, z1, y, d=.030):
+    if hasattr(h, "soft"): h.guard(z0, z1, y)
+    h.tube([(0, y, z0), (0, y - d * .8, z0 + .004), (0, y - d, z0 + .014), (0, y - d, z1 - .012), (0, y - d * .7, z1 - .002), (0, y, z1)], .0034, BLACK, seg=6, flat=1.7); h.tube([(0, y, (z0 + z1) / 2 + .004), (0, y - d * .45, (z0 + z1) / 2 + .001), (0, y - d * .75, (z0 + z1) / 2 + .008)], .0030, STEEL, seg=6, flat=1.5)
+def bend(h, pts, w, d, mat=DARK):
+    """One smooth curved magazine through the (y, z) points."""
+    return h.curved(pts, w, d, mat)
 def extras(it, muzzle, top, under, r=.0165, sup=.15):
     """Attachments: optional, they snap on without welding."""
     y, z = muzzle; h = Hard(); h.rod((0, y, z), (0, y, z + sup), r, BLACK, seg=24, bevel=.003); [ring(h, r - .002, r + .0012, z + .02 + k * .02, .004, DARK, "z", 24, .0005, (0, y, 0)) for k in range(int(sup / .024))]; h.rod((0, y, z + sup), (0, y, z + sup + .0012), .0055, "Void", seg=16); it.part(h, "Suppressor", "SUPPRESSOR", attach=True)
@@ -233,7 +241,7 @@ def SMG():
     h = Hard(); h.box((0, .020, .06), (.040, .058, .25), PAINT, .007); h.box((0, -.012, .115), (.030, .05, .05), PAINT, .005); grip_(h, .0, -.010, .030, .10); guard(h, .016, .082, -.010, .032); rail(h, -.05, .18, .052); [h.box((.0205, .024, .0 + k * .012), (.0016, .022, .004), BLACK, .0004) for k in range(6)];     h.box((0, .030, .02), (.018, .018, .10), STEEL, .003); h.rod((-.018, .034, .05), (-.036, .034, .05), .005, BLACK, seg=12); it.part(h, "Receiver", "SMG BODY", base=True)
     h = Hard(); h.rod((0, .020, .16), (0, .020, .275), .0078, STEEL); h.box((0, .018, .215), (.040, .044, .085), PAINT2, .008); [h.box((s * .0205, .020, .19 + k * .017), (.002, .020, .007), BLACK, .001) for s in (1, -1) for k in range(4)]; h.rod((0, .020, .275), (0, .020, .2756), .0046, "Void", bevel=0); h.box((0, .050, .245), (.005, .016, .006), BLACK, .001); it.part(h, "Barrel", "SMG BARREL", [(0, .045, .186), (0, -.006, .186)])
     h = Hard(); [h.rod((s * .014, .030, -.065), (s * .014, .018, -.235), .0048, DARK, seg=10) for s in (1, -1)]; h.box((0, -.008, -.240), (.036, .095, .014), RUBBER, .005); h.box((0, .030, -.066), (.042, .030, .012), DARK, .003); it.part(h, "Stock", "WIRE STOCK", [(.016, .030, -.062), (-.016, .030, -.062)])
-    h = Hard(); [h.box((0, -.045 - k * .026, .115 + .0014 * k * k), (.022, .030, .036), DARK, .003, (-k * 2.4, 0, 0)) for k in range(6)]; h.box((0, -.192, .151), (.026, .009, .042), BLACK, .002, (-13, 0, 0)); it.part(h, "Magazine", "SMG MAG", gadget=True)
+    h = Hard(); bend(h, [(-.034 - k * .029, .115 + .0016 * k * k) for k in range(6)], .022, .036); h.box((0, -.192, .151), (.026, .009, .042), BLACK, .002, (-13, 0, 0)); it.part(h, "Magazine", "SMG MAG", gadget=True)
     extras(it, (.020, .276), (.060, .05), (-.005, .205), .0165, .13); it.d.update(grip=[0, -.05, -.015], muzzle=[0, .02, .28], support=[0, .0, .215], action="", travel=0, eject=[.022, .030, .05]); it.done()
 def Rifle():
     it = Item("Rifle", "BATTLE RIFLE", kind="gun", mass=3.3, damage=29, recoil=[1.9, 4.6], rpm=700, auto=True, rounds=30, pellets=1, spread=.5, colors=["Black", "Black"])
@@ -242,7 +250,7 @@ def Rifle():
     h = Hard(); h.rod((0, .036, .15), (0, .036, .50), .0085, STEEL); h.rod((0, .036, .30), (0, .036, .34), .0125, DARK); h.rod((0, .036, .50), (0, .036, .545), .0115, BLACK, seg=16); [h.box((s * .0112, .036, .508 + k * .009), (.003, .007, .005), "Void", .0005) for s in (1, -1) for k in range(4)]; h.rod((0, .036, .545), (0, .036, .5456), .005, "Void", bevel=0); 
     h.lathe([(.017, .155), (.0225, .158), (.0225, .405), (.0195, .41), (.0165, .41), (.0165, .155)], PAINT2, 8, "z", (0, .036, 0), closed=True, twist=22.5); rail(h, .16, .40, .0595, PAINT2); [h.box((s * .0212, .036, .185 + k * .030), (.003, .009, .018), "Void", .001) for s in (1, -1) for k in range(7)]; rail(h, .20, .38, .0105, PAINT2); it.part(h, "Barrel", "LONG BARREL", [(.02, .036, .157), (-.02, .036, .157)])
     h = Hard(); prism(h, [(-.10, .030), (-.245, .034), (-.262, .024), (-.262, -.098), (-.240, -.102), (-.195, -.030), (-.105, -.010)], -.016, .016, PAINT2, "zy"); h.box((0, -.036, -.264), (.034, .128, .012), RUBBER, .004); it.part(h, "Stock", "RIFLE STOCK", [(0, .028, -.10)], bevel=.004)
-    h = Hard(); [h.box((0, -.060 - k * .026, .100 + .0012 * k * k), (.021, .031, .056), DARK, .003, (-k * 2.2, 0, 0)) for k in range(6)]; h.box((0, -.208, .132), (.025, .010, .062), BLACK, .002, (-11, 0, 0)); it.part(h, "Magazine", "RIFLE MAG", gadget=True)
+    h = Hard(); bend(h, [(-.046 - k * .030, .100 + .0013 * k * k) for k in range(6)], .021, .056); h.box((0, -.208, .132), (.025, .010, .062), BLACK, .002, (-11, 0, 0)); it.part(h, "Magazine", "RIFLE MAG", gadget=True)
     extras(it, (.036, .546), (.0675, .04), (.004, .30), .0185, .17); it.d.update(grip=[0, -.07, -.03], muzzle=[0, .036, .55], support=[0, .018, .30], action="", travel=0, eject=[.022, .036, .06]); it.done()
 def Shotgun():
     it = Item("Shotgun", "PUMP SHOTGUN", kind="gun", mass=3.4, damage=13, recoil=[9, 15], rpm=75, auto=False, rounds=6, pellets=9, spread=3.6, pump=True, colors=["Black", "Brown"])
@@ -260,7 +268,7 @@ def AK():
     h = Hard(); h.rod((0, .020, .165), (0, .020, .53), .0078, STEEL); h.rod((0, .050, .165), (0, .050, .36), .0095, DARK); h.box((0, .036, .365), (.016, .046, .024), DARK, .003); h.box((0, .040, .490), (.010, .050, .016), DARK, .002); h.rod((0, .060, .490), (0, .078, .490), .002, STEEL); h.rod((0, .020, .53), (0, .020, .565), .0115, DARK, r2=.0095, seg=14); h.rod((0, .020, .565), (0, .020, .5656), .005, "Void", bevel=0)
     h.box((0, .006, .245), (.040, .036, .150), PAINT2, .012); h.box((0, .050, .245), (.032, .022, .130), PAINT2, .009); [h.box((s * .0203, .006, .215 + k * .03), (.002, .010, .016), DARK, .001) for s in (1, -1) for k in range(3)]; h.rod((0, .003, .33), (0, .003, .52), .0028, STEEL, seg=8); it.part(h, "Barrel", "AK BARREL", [(.017, .020, .170), (-.017, .020, .170)])
     h = Hard(); prism(h, [(-.078, .030), (-.078, -.016), (-.15, -.030), (-.33, -.100), (-.345, -.095), (-.330, .004), (-.20, .018)], -.016, .016, PAINT2, "zy"); h.box((0, -.046, -.341), (.034, .108, .010), DARK, .003, (-8, 0, 0)); it.part(h, "Stock", "WOOD STOCK", [(0, .032, -.082)], bevel=.007)
-    h = Hard(); [h.box((0, -.032 - .0235 * k + .0006 * k * k, .108 + .0031 * k * k * .5 + .002 * k), (.022, .032, .060 - .001 * k), DARK, .004, (-5.2 * k, 0, 0)) for k in range(8)]; it.part(h, "Magazine", "CURVED MAG", gadget=True)
+    h = Hard(); bend(h, [(-.018 - .0250 * k + .0006 * k * k, .108 + .0031 * k * k * .5 + .002 * k) for k in range(8)], .022, .058); it.part(h, "Magazine", "CURVED MAG", gadget=True)
     extras(it, (.020, .566), (.0625, .01), (-.012, .275), .0185, .17); it.d.update(grip=[0, -.066, -.036], muzzle=[0, .020, .57], support=[0, .0, .25], action="", travel=0, eject=[.022, .036, .06]); it.done()
 def Double():
     it = Item("Double", "BUCKSHOT SHOTGUN", kind="gun", mass=3.1, damage=15, recoil=[12, 19], rpm=170, auto=False, rounds=2, pellets=12, spread=4.6, colors=["Silver", "Brown"])
@@ -304,6 +312,10 @@ def Bat():
         it.part(h, nm, lab, [(0, ys[0], rad(ys[0]) + .003), (0, ys[1], -rad(ys[1]) - .003)])
     it.d.update(grip=[0, -.22, 0]); it.done()
 
+GUNS = "Pistol SMG Rifle AK Shotgun Double Revolver HandCannon MachinePistol SawedOff PDW DrumGun Carbine Bullpup LMG Minigun Marksman Sniper Lever DrumShotgun GrenadeLauncher StarBlaster PocketPistol LongSlide TargetPistol Derringer SnubRevolver RayPistol Broomhandle TacPistol BattleRifle ScoutRifle NightSMG PumpShorty NailGun RailGun".split()
+def gunmode(name, G):
+    """Guns are made with soft, moulded shapes. See guncraft.py."""
+    import ironlib, guncraft, items; items.Hard = G["Hard"] = guncraft.Soft if name in GUNS else ironlib.Hard
 ALL = [Shield, Hammer, Axe, Pistol, SMG, Rifle, AK, Shotgun, Double, Knife, Katana, Bat]
 LOOK = dict(Steel=(.55, .56, .58, 1, .3), DarkSteel=(.13, .135, .15, 1, .42), Paint=(.05, .12, .45, .6, .3), Paint2=(.55, .03, .03, .6, .3), Wood=(.25, .11, .045, 0, .55), Leather=(.16, .07, .035, 0, .6), Rubber=(.025, .025, .028, 0, .65), Gold=(.75, .48, .14, 1, .28), Cloth=(.035, .12, .05, 0, .85), Glow=(.3, .85, 1, 0, .3), Black=(.02, .02, .022, .3, .45), Copper=(.75, .32, .15, 1, .3), Glass=(.1, .15, .2, 0, .05), Red=(.6, .02, .015, 0, .35), Void=(.002, .002, .002, 0, .9), RedDot=(1, .02, .02, 0, .3))
 COL = {"Blue": (.02, .10, .50), "Red": (.48, .015, .015), "Silver": (.5, .51, .53), "Brown": (.22, .095, .04), "Purple": (.20, .03, .42), "Orange": (.85, .26, .02), "Green": (.025, .13, .05), "Gold": (.72, .45, .12), "Black": (.022, .022, .025)}
@@ -335,5 +347,5 @@ if __name__ == "__main__":
     want = [a for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])]
     for f in ALL:
         if want and f.__name__ not in want: continue
-        reset(); f(); it = json.load(open(os.path.join(INFO, f.__name__ + ".json"))); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "item_" + f.__name__ + ".blend"))
+        reset(); gunmode(f.__name__, globals()); f(); it = json.load(open(os.path.join(INFO, f.__name__ + ".json"))); bpy.ops.wm.save_as_mainfile(filepath=os.path.join(HERE, "item_" + f.__name__ + ".blend"))
         if not os.environ.get("IRON_NOPIC"): picture(f.__name__, it["colors"])

@@ -71,7 +71,8 @@ public partial class GoreDummy : MonoBehaviour
         Dazed(harm, part, damage); if (Street) foreach (var c in GetComponentsInChildren<Cloth>()) c.Tear(point, damage, harm); if (hp <= 0) Die(); Changed?.Invoke(); return true;
     }
 
-    public void Die() { if (Dead) return; Dead = true; hp = 0; muscle = 0; foreach (var p in parts) if (!p.rb.isKinematic) p.rb.WakeUp(); Changed?.Invoke(); }
+    void Topple() { var a = UnityEngine.Random.insideUnitCircle.normalized; if (!parts[Pelvis].rb.isKinematic) { parts[Pelvis].rb.AddForce(new Vector3(a.x, 0, a.y) * 1.3f, ForceMode.VelocityChange); parts[Chest].rb.AddForce(new Vector3(a.x, 0, a.y) * 1.6f, ForceMode.VelocityChange); } }   // so he does not stay draped over his stand
+    public void Die() { if (Dead) return; Dead = true; hp = 0; muscle = 0; Topple(); foreach (var p in parts) if (!p.rb.isKinematic) p.rb.WakeUp(); Changed?.Invoke(); }
 
     class Spot { public int part, slot, stage, organ = -1; public float hole; public Vector3 at; public float power; } readonly List<Spot> spots = new List<Spot>(); public int SpotStage { get; private set; } public string Shows { get; private set; } = "";
     /// <summary>A punch bruises. Punch the same place again and the skin splits, and after that it opens up: to the organ behind it, or to the bone where there is no organ.</summary>
