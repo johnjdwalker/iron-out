@@ -23,12 +23,12 @@ public class Walker : MonoBehaviour
     void Decide(float dt, float far)
     {
         left -= dt; tired -= dt; if (next != null && (nextIn -= dt) <= 0) { Say(next); next = null; }
-        bool gun = Pointed(far); aimed = gun ? aimed + dt : Mathf.Max(0, aimed - dt * .5f);
+        bool gun = Pointed(far); aimed = gun ? Mathf.Min(.7f, aimed + dt) : Mathf.Max(0, aimed - dt * .5f);
         switch (doing)
         {
             case Doing.Walk: if (aimed > .22f) { Scare(); break; } if (far < 4.2f && Time.time - hello > 45 && !Armed) { hello = Time.time; Set(Doing.Wave, 3.2f); Say("hey"); } else if (left <= 0) Set(Doing.Stop, Random.Range(1.5f, 4)); break;
             case Doing.Stop: case Doing.Wave: if (aimed > .22f) Scare(); else if (left <= 0) Set(Doing.Walk, Random.Range(8, 30f)); break;
-            case Doing.Scared: if (aimed > .1f) left = Mathf.Max(left, 2.2f); handAt += dt; if (!given && handAt > 1.9f && far < 7) Give(); if (left <= 0) { Set(Doing.Flee, 7); way = Vector3.Dot(Ahead, root - You) > 0 ? way : -way; } break;
+            case Doing.Scared: if (aimed > .1f) left = Mathf.Max(left, 1.2f); handAt += dt; if (!given && handAt > 1.9f && far < 7) Give(); if (left <= 0) { Set(Doing.Flee, 7); way = Vector3.Dot(Ahead, root - You) > 0 ? way : -way; } break;
             case Doing.Duck: if (left <= 0) { Set(Doing.Flee, Random.Range(6, 11f)); way = Vector3.Dot(Ahead, root - You) > 0 ? way : -way; } break;
             case Doing.Flee: if (left <= 0) Set(Doing.Walk, Random.Range(10, 30f)); break;
         }
@@ -108,7 +108,12 @@ public class Walker : MonoBehaviour
     }
     System.Collections.IEnumerator Later() { yield return new WaitForSeconds(1.2f); Spare(); }
     /// <summary>What he wears goes along with the real one.</summary>
-    void Hats(bool on) { foreach (var e in extras) { if (!e.name.StartsWith("Wear") || e is SkinnedMeshRenderer) continue; int b = System.Array.IndexOf(bones, e.transform.parent); if (b < 0) continue; if (on) { var g = new GameObject("Worn"); g.transform.SetParent(body.parts[b].rb.transform, false); g.transform.localPosition = e.transform.localPosition; g.transform.localRotation = e.transform.localRotation; g.AddComponent<MeshFilter>().sharedMesh = e.GetComponent<MeshFilter>().sharedMesh; g.AddComponent<MeshRenderer>().sharedMaterials = e.sharedMaterials; } } }
+    void Hats(bool on)
+    {
+        if (!on) return; foreach (var e in extras) { if (!e.name.StartsWith("Wear")) continue; string n = e.name.Substring(5);
+            if (e is SkinnedMeshRenderer s) { int k = System.Array.IndexOf(bones, s.bones[0]); Cloth.Wear(body.parts[k].rb.transform, s.sharedMesh, s.sharedMaterials, -PlayerBody.Rest[k], Quaternion.identity, n); continue; }
+            int b = System.Array.IndexOf(bones, e.transform.parent); if (b >= 0) Cloth.Wear(body.parts[b].rb.transform, e.GetComponent<MeshFilter>().sharedMesh, e.sharedMaterials, e.transform.localPosition, e.transform.localRotation, n); }
+    }
     void Away(float dt) { gone += dt; if (!body) { Return(); return; } float far = (You - body.parts[1].rb.position).magnitude; bool held = PlayerBody.I.left.dummy == body || PlayerBody.I.right.dummy == body; if (!held && (gone > 25 && far > 32 || gone > 150 && far > 12)) Return(); }
     /// <summary>After a while somebody new walks in, somewhere you can't see.</summary>
     public void Return()

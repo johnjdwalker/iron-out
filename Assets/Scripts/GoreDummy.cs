@@ -68,7 +68,7 @@ public partial class GoreDummy : MonoBehaviour
             if (damage > 16 && !poke && harm != Harm.Fist) PopEye(ToRest(Head, point).x > 0 ? 0 : 1, dir); else { var r = ToRest(Head, point); if (r.z > .08f && Mathf.Abs(r.y - 1.169f) < .035f && Mathf.Abs(Mathf.Abs(r.x) - .041f) < .03f && (harm != Harm.Fist || p.hurt > 32)) PopEye(r.x > 0 ? 0 : 1, dir); }
         }
         else if (part > 0 && !p.cut && p.hurt > p.tough && !poke && harm != Harm.Blunt && harm != Harm.Fist && !(harm == Harm.Sharp && Cutting)) Sever(part, dir * 1.5f);
-        Dazed(harm, part, damage); if (hp <= 0) Die(); Changed?.Invoke(); return true;
+        Dazed(harm, part, damage); if (Street) foreach (var c in GetComponentsInChildren<Cloth>()) c.Tear(point, damage, harm); if (hp <= 0) Die(); Changed?.Invoke(); return true;
     }
 
     public void Die() { if (Dead) return; Dead = true; hp = 0; muscle = 0; foreach (var p in parts) if (!p.rb.isKinematic) p.rb.WakeUp(); Changed?.Invoke(); }
