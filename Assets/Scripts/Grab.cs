@@ -28,20 +28,31 @@ public class Grab : MonoBehaviour
     /// <summary>Recoil: pushes back and tips up, then settles. Two hands hold it steadier.</summary>
     public void Kick(float back, float up) { float k = second ? .45f : 1; kickPV += Vector3.back * back * k; kickRV += new Vector3(-up * k, UnityEngine.Random.Range(-.35f, .35f) * up * k, 0); }
 
+    /// <summary>In a vehicle things you hold stay exactly in your hand, however fast you go, and do not bump into the car.</summary>
+    public void Ride(bool on) { riding = on; rb.detectCollisions = !on; rb.interpolation = on ? RigidbodyInterpolation.None : RigidbodyInterpolation.Interpolate; if (!on && !rb.isKinematic) rb.linearVelocity = Vector3.zero; } bool riding;
+    void LateUpdate()
+    {
+        bool want = Vehicle.Mine && main; if (want != riding) Ride(want); if (!riding || rb.isKinematic) return; Goal(out var pos, out var rot); transform.SetPositionAndRotation(pos, rot); rb.position = pos; rb.rotation = rot; rb.linearVelocity = Vehicle.Mine.rb.GetPointVelocity(pos); rb.angularVelocity = Vector3.zero;
+    }
     void FixedUpdate()
     {
         float dt = Time.fixedDeltaTime; kickPV += (-kickP * 420 - kickPV * 26) * dt; kickP += kickPV * dt; kickRV += (-kickR * 260 - kickRV * 21) * dt; kickR += kickRV * dt;
-        if (!main || rb.isKinematic) return;
-        var rot = main.Rot * offR; var pos = main.Palm + main.Rot * offP;
+        if (!main || rb.isKinematic || riding) return; Goal(out var pos, out var aim);
+        float slow = Mathf.Lerp(1, second ? .6f : .32f, Mathf.InverseLerp(1, 9, rb.mass)); // weight
+        var v = (pos - rb.position) / dt * slow; rb.linearVelocity = Vector3.ClampMagnitude(v, 30); (aim * Quaternion.Inverse(rb.rotation)).ToAngleAxis(out float ang, out var ax); if (ang > 180) ang -= 360; if (!float.IsInfinity(ax.x)) rb.angularVelocity = ax * (ang * Mathf.Deg2Rad / dt * slow);
+        float gap = (pos - rb.position).magnitude; stuck = gap > .12f ? stuck + dt : 0; if (stuck > .3f) { stuck = 0; rb.position = pos; rb.rotation = aim; rb.linearVelocity = rb.angularVelocity = Vector3.zero; } else if (gap > 1.2f) LetGo();   // caught behind something: bring it back to the hand
+    }
+    /// <summary>Where the thing should be right now: in the hand, turned with it, with the recoil on top.</summary>
+    void Goal(out Vector3 pos, out Quaternion aim)
+    {
+        var rot = main.Rot * offR; pos = main.Palm + main.Rot * offP;
         if (second)
         {
             var a = handle ? transform.InverseTransformPoint(main.Palm) : secondP; var local = (support ? support.localPosition : secondP) - (handle ? grip : a); if (longHandle) local = Vector3.up * Mathf.Sign(secondP.y - a.y); var world = second.Palm - main.Palm;
             if (local.sqrMagnitude > .0001f && world.sqrMagnitude > .0009f) { rot = Quaternion.FromToRotation(rot * local, world) * rot; pos = main.Palm + rot * Quaternion.Inverse(offR) * offP; }
         }
-        var aim = rot * Quaternion.Euler(kickR); pos += rot * kickP; if (handle) { var g = rot * grip; pos += g - aim * grip; }
-        if (guide != null) pos = guide(pos, aim); float slow = Mathf.Lerp(1, second ? .6f : .32f, Mathf.InverseLerp(1, 9, rb.mass)); // weight
-        var v = (pos - rb.position) / dt * slow; rb.linearVelocity = Vector3.ClampMagnitude(v, 30); (aim * Quaternion.Inverse(rb.rotation)).ToAngleAxis(out float ang, out var ax); if (ang > 180) ang -= 360; if (!float.IsInfinity(ax.x)) rb.angularVelocity = ax * (ang * Mathf.Deg2Rad / dt * slow);
-        float gap = (pos - rb.position).magnitude; stuck = gap > .12f ? stuck + dt : 0; if (stuck > .3f) { stuck = 0; rb.position = pos; rb.rotation = aim; rb.linearVelocity = rb.angularVelocity = Vector3.zero; } else if (gap > 1.2f) LetGo();   // caught behind something: bring it back to the hand
+        aim = rot * Quaternion.Euler(kickR); pos += rot * kickP; if (handle) { var g = rot * grip; pos += g - aim * grip; }
+        if (guide != null) pos = guide(pos, aim);
     }
     void OnDestroy() { if (second) second.held = null; if (main) main.held = null; }
 }

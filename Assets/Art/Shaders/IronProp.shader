@@ -17,6 +17,7 @@ Shader "Iron/Prop"
         [HDR] _Glow("Glow", Color) = (0,0,0,0)
         _Weave("Fabric, threads per metre", Float) = 0
         _World("Use world position", Float) = 0
+        _Off("Lies under things on the ground", Float) = 0
     }
     SubShader
     {
@@ -34,7 +35,7 @@ Shader "Iron/Prop"
         ENDHLSL
         Pass
         {
-            Name "Forward" Tags { "LightMode"="UniversalForward" }
+            Name "Forward" Tags { "LightMode"="UniversalForward" } Offset [_Off], [_Off]
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment Frag
@@ -81,7 +82,7 @@ Shader "Iron/Prop"
         }
         Pass
         {
-            Name "DepthOnly" Tags { "LightMode"="DepthOnly" } ColorMask R
+            Name "DepthOnly" Tags { "LightMode"="DepthOnly" } ColorMask R Offset [_Off], [_Off]
             HLSLPROGRAM
             #pragma vertex Vert
             #pragma fragment FragD

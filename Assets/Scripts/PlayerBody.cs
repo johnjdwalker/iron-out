@@ -7,17 +7,17 @@ public class PlayerBody : MonoBehaviour
     public static PlayerBody I; [System.NonSerialized] public Transform mirrorHead; float pulseWait; public static Hand[] Hands = new Hand[2]; public Transform head, bodyCollider; public Hand left, right; public Transform[] bones; public SkinnedMeshRenderer skin; public GorillaLocomotion.Player mover; public Weapon suit; public Vector3 start; bool turned; float[] fireAgain = new float[2]; readonly List<(BuildPart p, Vector3 at, Quaternion rot)> worn = new List<(BuildPart, Vector3, Quaternion)>(); Quaternion yaw = Quaternion.identity; readonly float[,] curl = new float[2, 3]; readonly SkinnedMeshRenderer[] gloves = new SkinnedMeshRenderer[2]; Material fur; float beam, beamWait, beamTick; LineRenderer[] big; Light beamLight;
     static readonly Vector3 SH = new Vector3(.238f, .885f, -.005f), EL = new Vector3(.350f, .52f, -.05f), WR = new Vector3(.345f, .125f, -.01f), Eye = new Vector3(0, 1.169f, .10f); public static readonly Vector3[] Rest = { new Vector3(0, .47f, 0), new Vector3(0, .58f, -.03f), new Vector3(0, 1, -.02f), SH, EL, WR, F(SH), F(EL), F(WR) };
     static Vector3 F(Vector3 v) => new Vector3(-v.x, v.y, v.z);
-    void Awake() { I = this; Hands = new[] { left, right }; start = transform.position; if (head) yaw = Quaternion.Euler(0, head.eulerAngles.y, 0); mirrorHead = new GameObject("Mirror head").transform; mirrorHead.SetParent(bones[0].parent, false); if (!GetComponent<PlayerLife>()) gameObject.AddComponent<PlayerLife>(); AmmoBelt.Put(this); }
+    void Awake() { I = this; Hands = new[] { left, right }; start = transform.position; if (head) yaw = Quaternion.Euler(0, head.eulerAngles.y, 0); mirrorHead = new GameObject("Mirror head").transform; mirrorHead.SetParent(bones[0].parent, false); if (!GetComponent<PlayerLife>()) gameObject.AddComponent<PlayerLife>(); AmmoBelt.Put(this); gameObject.AddComponent<PalmJets>(); }
     void Update()
     {
-        float s = right.stick.x; if (Mathf.Abs(s) > .7f && !turned) { turned = true; mover.Turn(Mathf.Sign(s) * 45); } if (Mathf.Abs(s) < .3f) turned = false;
-        if (transform.position.y < -6) { GetComponent<Rigidbody>().linearVelocity = Vector3.zero; GetComponent<Rig>().Place(); }
+        float s = right.stick.x; if (Mathf.Abs(s) > .7f && !turned && !Vehicle.Mine) { turned = true; mover.Turn(Mathf.Sign(s) * 45); } if (Mathf.Abs(s) < .3f) turned = false;
+        if (transform.position.y < -6 && !Vehicle.Mine) { GetComponent<Rigidbody>().linearVelocity = Vector3.zero; GetComponent<Rig>().Place(); }
         Beams();
     }
     public void LateUpdate() { Pose(Time.deltaTime); KeepBeams(); }
     public void Pose(float dt)
     {
-        float want = head.eulerAngles.y; yaw = Quaternion.Slerp(yaw, Quaternion.Euler(0, want, 0), 1 - Mathf.Exp(-dt * 9)); var neck = head.position + head.rotation * new Vector3(0, -.07f, -.09f); var root = neck - yaw * (Eye + new Vector3(0, -.07f, -.09f)); if (bodyCollider) bodyCollider.position = new Vector3(head.position.x, head.position.y, head.position.z) + yaw * new Vector3(0, 0, -.08f);
+        var ride = Vehicle.Mine ? Vehicle.Mine.transform.rotation : Quaternion.identity; if (Vehicle.Mine) { var lk = Quaternion.Inverse(ride) * head.rotation; yaw = ride * Quaternion.Slerp(Quaternion.Inverse(ride) * yaw, Quaternion.Euler(0, Mathf.Clamp(Mathf.DeltaAngle(0, lk.eulerAngles.y), -50, 50) * .5f, 0), 1 - Mathf.Exp(-dt * 30)); } else { float want = head.eulerAngles.y; yaw = Quaternion.Slerp(yaw, Quaternion.Euler(0, want, 0), 1 - Mathf.Exp(-dt * 9)); } var neck = head.position + head.rotation * new Vector3(0, -.07f, -.09f); var root = neck - yaw * (Eye + new Vector3(0, -.07f, -.09f)); if (bodyCollider) bodyCollider.position = new Vector3(head.position.x, head.position.y, head.position.z) + yaw * new Vector3(0, 0, -.08f);
         for (int i = 0; i < 2; i++) bones[i].SetPositionAndRotation(root + yaw * Rest[i], yaw); bones[2].SetPositionAndRotation(root + yaw * Rest[2], yaw); mirrorHead.SetPositionAndRotation(bones[2].position, Quaternion.Slerp(yaw, head.rotation, .9f)); bones[2].localScale = Vector3.one * .01f; // no head in front of your own eyes
         Arm(3, right, 1, root, dt); Arm(6, left, -1, root, dt);
     }
@@ -65,7 +65,8 @@ public class PlayerBody : MonoBehaviour
     {
         beamWait -= Time.deltaTime; if (!suit) { if (big != null) foreach (var b in big) b.enabled = false; if (beamLight) beamLight.enabled = false; return; }
         if (Quiet) { pulseWait -= Time.deltaTime; if (big != null) foreach (var b in big) b.enabled = false; if (beamLight) beamLight.enabled = false; if (suit.def.power == "claw") { Claws(right); Claws(left); } if (suit.def.power == "pulse" && pulseWait <= 0 && (right.ADown && Free(right) || left.ADown && Free(left))) Pulse(); return; }
-        if (right.ADown && Free(right)) { if (Free(left)) { if (beamWait <= 0) { beam = 1.3f; beamWait = 2.2f; Sfx.Play(Snd.Power, head.position, .8f, 1.5f); Sfx.Play(Snd.Blast, head.position, 1, .6f); } } else Blast(right, 1); } if (left.ADown && Free(left)) Blast(left, 0);
+        for (int k = 0; k < 2; k++) if (late[k] > 0) { var who = k == 0 ? right : left; if (PalmJets.Ready(who)) late[k] = 0; else if ((late[k] -= Time.deltaTime) <= 0) Blast(who, k == 0 ? 1 : 0); }   // a moment to see whether the trigger comes too: then you fly
+        if (right.ADown && Free(right) && !PalmJets.Ready(right)) { if (Free(left) && !PalmJets.Ready(left)) { if (beamWait <= 0) { beam = 1.3f; beamWait = 2.2f; Sfx.Play(Snd.Power, head.position, .8f, 1.5f); Sfx.Play(Snd.Blast, head.position, 1, .6f); } } else late[0] = .07f; } if (left.ADown && Free(left) && !PalmJets.Ready(left)) late[1] = .07f;
         if (big == null) { big = new LineRenderer[2]; for (int k = 0; k < 2; k++) { var l = big[k] = new GameObject("Chest beam").AddComponent<LineRenderer>(); l.transform.SetParent(transform, false); l.sharedMaterial = Resources.Load<Material>("Glow"); l.positionCount = 2; l.numCapVertices = 6; l.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; l.startColor = l.endColor = k == 0 ? new Color(.25f, .9f, 1.9f) : new Color(1.6f, 2.2f, 2.6f); } beamLight = new GameObject("Beam light").AddComponent<Light>(); beamLight.transform.SetParent(transform, false); beamLight.type = LightType.Point; beamLight.range = 6; beamLight.color = new Color(.5f, .8f, 1); beamLight.intensity = 3.5f; }
         bool on = beam > 0; foreach (var b in big) b.enabled = on; beamLight.enabled = on; if (!on) return; beam -= Time.deltaTime; var core = suit.parts.Find(p => p && p.def.name == "Core"); var from = core ? core.transform.position + bones[1].forward * .03f : bones[1].position; var look = head.position + head.forward * (Physics.Raycast(head.position + head.forward * .25f, head.forward, out var seen, 22, Gun.Mask, QueryTriggerInteraction.Ignore) ? Mathf.Max(seen.distance + .25f, .8f) : 22); var dir = (look - from).normalized; var to = from + dir * 22;   // it lands on what you look at
         bool hit = Physics.SphereCast(from, .05f, dir, out var h, 22, Gun.Mask, QueryTriggerInteraction.Ignore); if (hit) to = from + dir * (h.distance + .05f); float w = Mathf.Clamp01(beam * 6) * Mathf.Clamp01((1.3f - beam) * 9) * (1 + .12f * Mathf.Sin(Time.time * 70)); for (int k = 0; k < 2; k++) { big[k].SetPosition(0, from); big[k].SetPosition(1, to); big[k].widthMultiplier = (k == 0 ? .17f : .075f) * w; } beamLight.transform.position = to - dir * .2f; left.Buzz(.8f, .03f); right.Buzz(.8f, .03f); GetComponent<Rigidbody>().AddForce(-dir * 2.2f, ForceMode.Acceleration);
@@ -75,7 +76,7 @@ public class PlayerBody : MonoBehaviour
     /// <summary>A pops the claws out of the right glove and back in, X does the left.</summary>
     void Claws(Hand h) { int k = h.right ? 0 : 1; if (!h.ADown || PlayerLife.I.Lost(h)) return; if (claws[k]) claws[k].PullIn(); else if (!h.held && !h.dummy && !h.own && !h.eyeOf) claws[k] = Weapon.Spring(h); }
     /// <summary>The cat suit, the healing suit and the clawed suit have no beams.</summary>
-    bool Quiet => suit && suit.def.power is "pulse" or "mend" or "claw";
+    readonly float[] late = new float[2]; public bool Quiet => suit && suit.def.power is "pulse" or "mend" or "claw";
     /// <summary>The cat suit lets out everything it soaked up.</summary>
     void Pulse()
     {
@@ -84,7 +85,7 @@ public class PlayerBody : MonoBehaviour
     }
     readonly List<(LineRenderer l, Hand h)> shots = new List<(LineRenderer, Hand)>();
     /// <summary>The round light in the middle of the metal palm.</summary>
-    Vector3 Emitter(Hand h) { var n = h.right ? "BlasterR" : "BlasterL"; foreach (var p in suit.parts) if (p && p.def.name == n) return p.GetComponentInChildren<Renderer>().bounds.center - h.transform.up * .012f; return h.Palm - h.transform.up * .035f; }
+    public Vector3 Emitter(Hand h) { var n = h.right ? "BlasterR" : "BlasterL"; foreach (var p in suit.parts) if (p && p.def.name == n) return p.GetComponentInChildren<Renderer>().bounds.center - h.transform.up * .012f; return h.Palm - h.transform.up * .035f; }
     /// <summary>A beam stays stuck to the palm while you move.</summary>
     void KeepBeams() { for (int k = shots.Count - 1; k >= 0; k--) if (!shots[k].l || !suit) shots.RemoveAt(k); else shots[k].l.SetPosition(0, Emitter(shots[k].h)); }
     void Blast(Hand h, int k)

@@ -20,6 +20,8 @@ public class Fx : MonoBehaviour
     }
     public void Sparks(Vector3 p, Vector3 dir, int n, Color c, float speed = 3) { for (int k = 0; k < n; k++) sparks.Emit(new ParticleSystem.EmitParams { position = p, velocity = (dir + Random.insideUnitSphere * .8f) * speed * Random.Range(.3f, 1.2f), startColor = c, startSize = Random.Range(.002f, .006f), startLifetime = Random.Range(.15f, .7f) }, 1); }
     public void Puff(Vector3 p, Vector3 v, Color c, float size, float life = .5f) => puffs.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startColor = c, startSize = size, startLifetime = life }, 1);
+    ParticleSystem smoke; /// <summary>Thick white smoke that hides what is behind it, like tires make.</summary>
+    public void Smoke(Vector3 p, Vector3 v, float size, float life, Color? c = null) { if (!smoke) { smoke = System("Smoke", Resources.Load<Material>("SmokePuff"), -.03f, false); var g = smoke.sizeOverLifetime; g.enabled = true; g.size = new ParticleSystem.MinMaxCurve(1, AnimationCurve.EaseInOut(0, .35f, 1, 1)); var k = smoke.colorOverLifetime; var q = new Gradient(); q.SetKeys(new[] { new GradientColorKey(Color.white, 0) }, new[] { new GradientAlphaKey(0, 0), new GradientAlphaKey(.55f, .12f), new GradientAlphaKey(0, 1) }); k.color = q; } smoke.Emit(new ParticleSystem.EmitParams { position = p, velocity = v, startColor = c ?? new Color(.85f, .85f, .87f), startSize = size, startLifetime = life, rotation = Random.value * 360 }, 1); }
     public void Flash(Vector3 p, Color c, float power) { flash.transform.position = p; flash.color = c; flash.intensity = power; flash.enabled = true; flashLeft = .06f; }
     public LineRenderer Line(Vector3 a, Vector3 b, Color c, float width, float life, bool jagged)
     {

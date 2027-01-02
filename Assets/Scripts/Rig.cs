@@ -16,6 +16,7 @@ public class Rig : MonoBehaviour
         if (hands[0].bot) return;
         if (!floor) { SubsystemManager.GetSubsystems(inputs); foreach (var s in inputs) if (s.running) floor = s.TrySetTrackingOriginMode(TrackingOriginModeFlags.Floor) || floor; }
         var hmd = InputSystem.GetDevice<XRHMD>(); bool live = hmd != null && hmd.isTracked.isPressed; var p = head.localPosition;
+        if (Vehicle.Mine) { if (live && (p - lastHead).magnitude > .35f) Vehicle.Mine.Sit(); lastHead = head.localPosition; for (int k = 0; k < 2; k++) { hands[k].tracked.SetPositionAndRotation(controllers[k].position, controllers[k].rotation); hands[k].transform.position = controllers[k].position; } return; }   // sitting down your hands are exactly where they are
         if (live && !placed) { placed = true; Place(); }
         else if (live && (p - lastHead).magnitude > .35f) Shift(transform.TransformPoint(lastHead));   // the headset was recentered: you stay where you were
         lastHead = head.localPosition; Reach();

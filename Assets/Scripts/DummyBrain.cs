@@ -7,7 +7,7 @@ public partial class GoreDummy
     public enum Kind { Normal, Frozen, Fighter }
     public Kind kind; float drain; int shownHp = 100;
     /// <summary>A frozen dummy stays up no matter what you do to him, even without a head.</summary>
-    public bool Stiff => kind == Kind.Frozen && !Halved; public bool Limp => Dead && !Stiff;
+    public bool Stiff => kind == Kind.Frozen && !Halved; public bool Limp => (Dead || Out) && !Stiff; public bool Out => false; public void KnockOut(float s) { }
     /// <summary>A knife only cuts: to take an arm off with it you have to saw.</summary>
     public static bool Cutting; public void Become(Kind k) { kind = k; if (k == Kind.Frozen) parts[Pelvis].rb.isKinematic = true; baseY = home.y; }
 
@@ -29,7 +29,8 @@ public partial class GoreDummy
     void Think(float dt)
     {
         var me = PlayerBody.I; if (!me) return; var r = parts[Pelvis].rb; calm -= dt; cool -= dt; var to = me.head.position - home; to.y = 0; float d = to.magnitude; if (d < .01f) return; to /= d;
-        float twist = swing < 0 ? 0 : (swing < .36f ? -14 : swing < .74f ? 38 : 0) * (arm == 3 ? -1 : 1); homeRot = Quaternion.RotateTowards(homeRot, Quaternion.LookRotation(to) * Quaternion.Euler(0, twist, 0), (swing < 0 ? 170 : 420) * dt * muscle);   // he throws his shoulder into it var off = r.position - home; off.y = 0; if (off.magnitude > .35f) home += off * dt * 4;   // knocked back: he starts again from there
+        float twist = swing < 0 ? 0 : (swing < .36f ? -14 : swing < .74f ? 38 : 0) * (arm == 3 ? -1 : 1); homeRot = Quaternion.RotateTowards(homeRot, Quaternion.LookRotation(to) * Quaternion.Euler(0, twist, 0), (swing < 0 ? 170 : 420) * dt * muscle);   // he throws his shoulder into it
+        var off = r.position - home; off.y = 0; if (off.magnitude > .35f) home += off * dt * 4;   // knocked back: he starts again from there
         bool go = false; if (calm <= 0 && swing < 0) { float s = d > .56f ? 1 : d < .42f ? -1 : 0; var way = s == 0 ? Vector3.zero : Way(to * s); if (way != Vector3.zero) { go = true; home += way * (.85f * muscle * dt); } }
         walk += go ? dt * 7 : 0; home.y = baseY + (go ? Mathf.Abs(Mathf.Sin(walk)) * .02f : 0);
         if (calm <= 0 && swing < 0 && cool <= 0 && d < .66f && muscle > .45f) { arm = arm == 3 ? 6 : 3; if (!Arm(arm)) arm = 9 - arm; if (Arm(arm)) { swing = 0; landed = false; Punches++; } else cool = 1; }

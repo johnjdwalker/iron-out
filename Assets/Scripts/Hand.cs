@@ -25,7 +25,7 @@ public class Hand : MonoBehaviour
         if (PlayerLife.I && PlayerLife.I.Lost(this)) { grip = trigger = 0; buttonA = buttonB = false; } bool t = trigger > .55f; TriggerDown = t && !trig; trig = t; ADown = buttonA && !aWas; aWas = buttonA; BDown = buttonB && !bWas; bWas = buttonB;
         float dt = Mathf.Max(Time.deltaTime, .001f); if ((transform.position - last).sqrMagnitude > .09f) { last = transform.position; System.Array.Clear(vs, 0, 5); } vs[vi++ % 5] = (transform.position - last) / dt; last = transform.position; var s = Vector3.zero; foreach (var v in vs) s += v; Velocity = s / 5; (transform.rotation * Quaternion.Inverse(lastR)).ToAngleAxis(out float a, out var ax); lastR = transform.rotation; if (a > 180) a -= 360; if (!float.IsInfinity(ax.x)) Spin = Vector3.Lerp(Spin, Vector3.ClampMagnitude(ax * a * Mathf.Deg2Rad / dt, 25), .4f);
         bool g = was ? grip > .35f : grip > .6f; if (g && !was && !held) Close(); if (!g && was) Open(); was = g;
-        if (own) PlayerLife.I.PullOwn(this); if (g && trig && !held && !dummy && !own && !rack) { callTime += Time.deltaTime; if (callTime > .25f) { callTime = -1; Weapon.Recall(this); } } else callTime = 0;
+        if (own) PlayerLife.I.PullOwn(this); if (g && trig && !held && !dummy && !own && !rack && !buttonA && !Vehicle.Mine) { callTime += Time.deltaTime; if (callTime > .25f) { callTime = -1; Weapon.Recall(this); } } else callTime = 0;
     }
     [System.NonSerialized] public bool own; public void LetGo() { if (held) held.LetGo(); Free(); }
     public Vector3 Fingers => transform.TransformPoint(palm + new Vector3(0, -.005f, .085f)); [System.NonSerialized] public GoreDummy eyeOf; int eye;

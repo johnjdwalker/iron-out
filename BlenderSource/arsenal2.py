@@ -228,7 +228,7 @@ def Halberd():
     h = Hard(); o = [(.016, .470), (.060, .440), (.122, .425), (.146, .480), (.150, .535), (.140, .590), (.118, .632), (.070, .600), (.016, .570)]; n = len(o); V = [(x, y, z * (.0005 if x > .115 else .0055)) for z in (-1, 1) for x, y in o]; h.put(V, [list(range(n))[::-1], list(range(n, 2 * n))] + [[i, (i + 1) % n, n + (i + 1) % n, n + i] for i in range(n)], STEEL); prism(h, [(-.014, .490), (-.050, .505), (-.108, .470), (-.060, .545), (-.014, .555)], -.0045, .0045, STEEL); h.rod((0, .445, 0), (0, .590, 0), .0180, PAINT, seg=16); it.part(h, "Blade", "AXE HEAD", [(.014, .450, .012), (-.014, .450, .012)], hot=True, smooth=20)
     h = Hard(); double(h, [(.585, .012), (.630, .020), (.720, .012), (.800, .0008)], .0095); it.part(h, "Point", "TOP SPIKE", [(0, .592, .010)], hot=True, smooth=20); it.d.update(grip=[0, -.12, 0], edgeAt=[.145, .53, 0], tip=[0, .80, 0], muzzle=[0, .80, 0]); it.done()
 
-ALL3 = [NightClaw, RedMender, BadgerClaw, PocketPistol, LongSlide, TargetPistol, Derringer, SnubRevolver, RayPistol, Broomhandle, TacPistol, BattleRifle, ScoutRifle, NightSMG, PumpShorty, NailGun, RailGun, Dagger, Machete, Cleaver, TwinFang, Mace, Sledge, Crowbar, Pickaxe, Wrench, Halberd]
+ALL3 = [PocketPistol, LongSlide, TargetPistol, Derringer, SnubRevolver, RayPistol, Broomhandle, TacPistol, BattleRifle, ScoutRifle, NightSMG, PumpShorty, NailGun, RailGun, Dagger, Machete, Cleaver, TwinFang, Mace, Sledge, Crowbar, Pickaxe, Wrench, Halberd]
 items.COL["White"] = (.8, .8, .8)
 if __name__ == "__main__":
     want = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []; bad = []
