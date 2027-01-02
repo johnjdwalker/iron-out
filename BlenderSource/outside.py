@@ -29,10 +29,10 @@ def ground():
     h.box((11.35, .016, 4), (.10, .004, 2.9), YELLOW, 0)
     def flat(r0, r1, at, mat, seg=48): h.put([A(*at) + A(r * math.cos(a), .016, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, seg + 1) for r in (r0, r1)], [[i * 2, i * 2 + 1, i * 2 + 3, i * 2 + 2] for i in range(seg)], mat)
     flat(4.3, 4.55, (14, 0, -8), WHITE); [h.box((14 + x, .017, -8), (.45, .004, 3.2), WHITE, 0) for x in (-1, 1)]; h.box((14, .017, -8), (1.7, .004, .45), WHITE, 0); h.build("Yard", weld=False)
-    h = Hard(); n = 24; S = np.linspace(-420, 420, n + 1); P = [(x, -.015, z) for x in S for z in S]; h.put([A(70, 0, 0) * 0 + A(*p) for p in P], [[i * (n + 1) + j, i * (n + 1) + j + 1, (i + 1) * (n + 1) + j + 1, (i + 1) * (n + 1) + j] for i in range(n) for j in range(n)], GRASS); h.build("Lawn", weld=False)
+    h = Hard(); n = 24; S = np.linspace(-420, 420, n + 1); P = [(x, -.015, z) for x in S for z in S]; h.put([A(70, 0, 0) * 0 + A(*p) for p in P], [[i * (n + 1) + j, (i + 1) * (n + 1) + j, (i + 1) * (n + 1) + j + 1, i * (n + 1) + j + 1] for i in range(n) for j in range(n)], GRASS); h.build("Lawn", weld=False)
     h = Hard()          # hills all around, two rows
     for R, H, c in ((300, 46, .80), (352, 84, .62)):
-        n = 90; t = np.linspace(0, 2 * math.pi, n + 1)[:-1]; e = [.45 + .55 * abs(math.sin(a * 3.1 + R) * .6 + math.sin(a * 7.3 + 1) * .3 + math.sin(a * 13.7) * .16) for a in t]; V = [A(R * math.cos(a), -2, R * math.sin(a)) for a in t] + [A((R + 22) * math.cos(a), H * q * .55, (R + 22) * math.sin(a)) for a, q in zip(t, e)] + [A((R + 50) * math.cos(a), H * q, (R + 50) * math.sin(a)) for a, q in zip(t, e)]; h.put(V, [[r * n + i, r * n + (i + 1) % n, (r + 1) * n + (i + 1) % n, (r + 1) * n + i] for r in range(2) for i in range(n)], HILL, (c, c, c))
+        n = 90; t = np.linspace(0, 2 * math.pi, n + 1)[:-1]; e = [.45 + .55 * abs(math.sin(a * 3.1 + R) * .6 + math.sin(a * 7.3 + 1) * .3 + math.sin(a * 13.7) * .16) for a in t]; V = [A(R * math.cos(a), -2, R * math.sin(a)) for a in t] + [A((R + 22) * math.cos(a), H * q * .55, (R + 22) * math.sin(a)) for a, q in zip(t, e)] + [A((R + 50) * math.cos(a), H * q, (R + 50) * math.sin(a)) for a, q in zip(t, e)]; h.put(V, [[r * n + i, (r + 1) * n + i, (r + 1) * n + (i + 1) % n, r * n + (i + 1) % n] for r in range(2) for i in range(n)], HILL, (c, c, c))
     B(h, "Hills", smooth=180)
     V, F = [], []; n, m = 32, 12          # the sky: white carries how high it is
     h = Hard()
@@ -87,4 +87,7 @@ def things():
     h = Hard(); h.rod((0, 0, 0), (0, 3.2, 0), .05, STEEL, seg=12); h.put([(0, 3.1, -.0), (0, 2.5, 0), (1.3, 2.62, .12), (1.3, 2.98, .12)], [[0, 1, 2, 3], [3, 2, 1, 0]], "GemOrange"); B(h, "WindSock")
     h = Hard(); [h.box((x, .5, 0), (.10, 1.0, .05), WHITE, .006) for x in np.arange(-.9, 1, .3)]; [h.box((0, y, -.04), (2.0, .08, .03), WHITE, .004) for y in (.28, .75)]; B(h, "Fence")
 if __name__ == "__main__":
-    reset(); ground(); shed(); house("HouseA", 7, 6, 1, (1.0, .95, .80)); house("HouseB", 7.5, 6.5, 2, (.62, .80, 1.0)); house("HouseC", 8, 6, 2, (1.0, .72, .62)); house("Store", 9, 6.5, 2, (.85, .85, .9), True); things(); export("Outside")
+    reset(); ground()
+    for n in ("Road", "Lawn", "Hills"):          # open sheets: every face has to look up
+        me = bpy.data.objects[n].data; bm = bmesh.new(); bm.from_mesh(me); bm.normal_update(); bad = [f for f in bm.faces if f.normal.z < 0]; bmesh.ops.reverse_faces(bm, faces=bad); bm.to_mesh(me); bm.free(); print("[Iron]", n, len(bad), "faces turned")
+    shed(); house("HouseA", 7, 6, 1, (1.0, .95, .80)); house("HouseB", 7.5, 6.5, 2, (.62, .80, 1.0)); house("HouseC", 8, 6, 2, (1.0, .72, .62)); house("Store", 9, 6.5, 2, (.85, .85, .9), True); things(); export("Outside")

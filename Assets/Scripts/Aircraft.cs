@@ -38,15 +38,15 @@ public class Jet : Vehicle
     {
         var q = stick.Read(this, Mark("stick") + Vector3.up * .30f, .22f, .15f); s = Vector3.Lerp(s, new Vector3(q.x, 0, q.z), 1 - Mathf.Exp(-9 * dt)); var fwd = rb.rotation * Vector3.forward; Ground = Physics.Raycast(rb.position + rb.rotation * Vector3.up * .8f, Vector3.down, 1.0f, 1, QueryTriggerInteraction.Ignore); float v = Vector3.Dot(rb.linearVelocity, fwd); burn = Mathf.MoveTowards(burn, Gas, dt * 2);
         if (!Driving && Ground) { Speed = v; rb.useGravity = true; rb.linearVelocity = Vector3.MoveTowards(rb.linearVelocity, new Vector3(0, rb.linearVelocity.y, 0), 9 * dt); return; }
-        Speed = v; float goal = v + (Gas * Mathf.Lerp(12, 3, Mathf.InverseLerp(15, 48, v)) - Brake * (Ground ? 14 : 11) - (Ground ? .6f : v > 27 && Gas < .1f ? 1.5f : 0)) * dt; if (!Ground) goal -= fwd.y * 4 * dt; goal = Mathf.Clamp(goal, Ground ? 0 : 9, 50); float lift = Mathf.Clamp01(goal / Lift); rb.useGravity = false;
+        Speed = v; if (Ground || v < air - 6) air = v; float goal = air + (Gas * Mathf.Lerp(Ground ? 19 : 12, 3, Mathf.InverseLerp(15, 48, v)) - Brake * (Ground ? 14 : 11) - (Ground ? .6f : v > 27 && Gas < .1f ? 1.5f : 0)) * dt; if (!Ground) goal -= fwd.y * 4 * dt; goal = air = Mathf.Clamp(goal, Ground ? 0 : 9, 50); float lift = Mathf.Clamp01(goal / Lift); rb.useGravity = false;
         var away = rb.position - Outdoors.Middle; away.y = 0; float side = 0; if (away.magnitude > Outdoors.Edge * .72f && Vector3.Dot(fwd, away) > 0) side = Mathf.Sign(Vector3.SignedAngle(fwd, -away, Vector3.up)) * 55;   // near the hills it turns back by itself
-        if (Ground && !(goal > Lift * .85f && s.z < -.15f))
+        if (Ground && !(goal > Lift * .75f && s.z < -.15f))
         {
             var flat = Quaternion.LookRotation(Vector3.ProjectOnPlane(fwd, Vector3.up)); Rate((flat * Quaternion.Inverse(rb.rotation)), 6, Vector3.up * (s.x * Mathf.Clamp01(goal / 4) * 50 + side * Mathf.Clamp01(goal / 9)), dt); rb.linearVelocity = flat * Vector3.forward * goal + Vector3.up * Mathf.Min(rb.linearVelocity.y - 9.81f * dt, 0);
         }
         else
         {
-            var e = rb.rotation; var right = e * Vector3.right; float bank = Mathf.Asin(Mathf.Clamp(right.y, -1, 1)) * Mathf.Rad2Deg; var w = e * new Vector3(s.z * 62, 0, -s.x * 120); if (!stick.On || Mathf.Abs(s.x) < .12f) w += fwd * (-bank * 1.1f); if (!stick.On) w += right * (fwd.y * 55); w += Vector3.up * (-right.y * 42 + side);   // leaning to a side turns it; let go and it flies level
+            var e = rb.rotation; var right = e * Vector3.right; float bank = Mathf.Asin(Mathf.Clamp(right.y, -1, 1)) * Mathf.Rad2Deg; var w = right * (s.z * 62) + fwd * Mathf.Clamp((-s.x * 68 - bank) * 3, -130, 130); if ((e * Vector3.up).y < 0) w += fwd * 90; if (!stick.On) w += right * (fwd.y * 55); w += Vector3.up * (-right.y * 60 + side);   // leaning to a side turns it; let go and it flies level
             if (rb.position.y > 130) w += right * Mathf.Max(0, fwd.y) * 90; rb.angularVelocity = Vector3.Lerp(rb.angularVelocity, w * Mathf.Deg2Rad, 1 - Mathf.Exp(-7 * dt)); var want = fwd * goal + Vector3.down * ((1 - lift) * 14); rb.linearVelocity = Vector3.Lerp(rb.linearVelocity, want, 1 - Mathf.Exp(-4 * dt));
         }
     }
@@ -56,5 +56,5 @@ public class Jet : Vehicle
         for (int k = 0; k < 2; k++) { bool on = Driving; fire[k].enabled = on; if (!on) continue; var p = Mark(k == 0 ? "jetR" : "jetL"); float n = (.35f + 1.9f * burn) * Random.Range(.88f, 1.1f); for (int i = 0; i < 5; i++) fire[k].SetPosition(i, p + new Vector3(0, 0, .25f - n * i / 4)); fire[k].widthMultiplier = .22f + .12f * burn; }
         if (Driving) Sfx.Loop(Snd.Jet, transform.TransformPoint(new Vector3(0, 1.4f, -4)), .35f + .5f * burn, .7f + .5f * burn + Speed * .006f); var st = Part("Stick"); st.localRotation = Quaternion.Euler(s.z * 16, 0, -s.x * 16); var c = Mark("stick") / def.full; st.localPosition = c + st.localRotation * (stick0 - c); var g = Part("Gear"); if (g) { float h = rb.position.y; gear = Mathf.MoveTowards(gear, h > 6 ? 1 : 0, dt / 1.2f); g0 ??= g.localPosition; g.localPosition = g0.Value + Vector3.up * (gear * .85f / def.full); g.localScale = new Vector3(1, 1 - gear * .55f, 1); }
     }
-    float gear; Vector3? g0;
+    float gear, air; Vector3? g0;
 }
