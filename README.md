@@ -53,7 +53,7 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | Suit, left hand beam | Left grip + X |
 | Suit, chest beam | Both grips + A |
 | Power Armor, fly | Hold grip + trigger + A on the right hand, or grip + trigger + X on the left. Your palm pushes you away from where it points: palms down goes up, palms back goes forward |
-| Get in a vehicle | Hold an empty hand at its door |
+| Get in a vehicle | Grip the door where it says GRAB HERE |
 | Put the builder's hammer or the donut away | B on the right hand, or HOLDABLE OBJECTS in the settings menu |
 | Settings menu | Y with nothing in your left hand. Turn HURT MYSELF on to let blades work on you |
 | Clear up everything lying around | Red DESPAWN button |
