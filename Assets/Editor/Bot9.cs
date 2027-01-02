@@ -26,7 +26,7 @@ public static partial class Bot
                 if (!p.shaped) Debug.Log($"[Iron] hammer tip {R.held?.transform.TransformPoint(hammer.tip)} held {(R.held ? R.held.name : "nothing")} part {p.body.bounds}"); Check(p.shaped, $"{say}: shaped after {k} swings, {wait:0} s of walking, heat {h0_:0.00} then {p.heat:0.00}, \"{Anvil.I.words.Text}\""); R.grip = 0; yield return Wait(.1f); if (!p.shaped) { p.Strike(1); }
                 Front(Mid(p), new Vector3(Mid(p).x, 0, 0)); yield return Wait(.1f); yield return Hold(R, p.grab);
             }
-            var goal = rig.TransformPoint(p.def.Center); Front(goal, new Vector3(0, 0, -3)); yield return Wait(.1f); yield return Reach(R, goal + (R.Palm - p.transform.position) + new Vector3(.05f, .05f, -.06f), R.Rot); yield return Wait(.15f); R.grip = 0; yield return Wait(.3f); Check(p.placed, $"{say}: sits on the platform"); if (!p.placed) S.TryPlace(p);
+            var goal = rig.TransformPoint(p.def.Center); Front(goal, new Vector3(0, 0, -3)); yield return Wait(.1f); yield return Reach(R, goal + (R.Palm - p.transform.position) + new Vector3(.05f, .05f, -.06f), R.Rot); yield return Wait(.15f); float off = (p.transform.position - goal).magnitude; R.grip = 0; yield return Wait(.3f); Check(p.placed, $"{say}: sits on the platform, let go {off * 100:0} cm away"); if (!p.placed) S.TryPlace(p);
         }
         Pic("s_done_" + suit, new Vector3(.7f, 1.2f, -.1f), new Vector3(0, .85f, 1.4f), 42, 1000, 1000); Check(S.AllPlaced, suit + ": every part is on the platform");
     }

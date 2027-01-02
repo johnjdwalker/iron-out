@@ -74,7 +74,7 @@ public class Shop : MonoBehaviour
         foreach (var p in parts)
         {
             if (p.placed || p.def.attach) continue; var at = rig.TransformPoint(p.def.Center); float d = (p.transform.position - at).magnitude; var g = ghosts[p]; g.enabled = true; var b = new MaterialPropertyBlock(); b.SetColor("_Color", p.grab.Held && d < .3f ? new Color(.4f, 2.4f, .9f) : p == want ? new Color(.5f, 1.5f, 3.4f) * Pulse : new Color(.10f, .45f, 1.1f)); g.SetPropertyBlock(b); if (p.label) p.label.Color = p == want ? Color.Lerp(Color.white, new Color(.2f, 1, 1), Pulse) : Color.white;
-            if (!p.onShelf && d < (p.grab.Held ? .07f : .22f)) TryPlace(p); else if (!p.onShelf && !p.grab.Held && p.transform.position.y < -1) Home(p);
+            if (!p.onShelf && d < (p.grab.Held ? .07f : Mathf.Clamp(p.body.bounds.extents.magnitude * .9f, .22f, .38f))) TryPlace(p); else if (!p.onShelf && !p.grab.Held && p.transform.position.y < -1) Home(p);
         }
         Words();
     }

@@ -22,6 +22,7 @@ If that doesn't work, use a computer: plug the headset in with a USB-C data cabl
 - **Hero gear:** star shield, thunder hammer, axe, five powered suits, web blaster, gem gauntlet, hero bow, steel claws, jungle spear, star scepter, star blaster, titan sword, shock baton and orb bomb.
 - **Guns:** 34 of them, from pocket pistols and revolvers to a sniper, a minigun and a grenade launcher. Most go together from 3 to 5 parts, and many take a suppressor, red dot, foregrip or flashlight.
 - **Blades and clubs:** knives, a katana, a machete, a cleaver, axes, a spear, a spiked bat, a mace, a pickaxe, a sledgehammer and more. Blades are dull until you sharpen them on the grinder.
+- **Vehicles:** a supercar, a helicopter and a jet. They stand outside when you finish them.
 
 ## Playing
 
@@ -51,6 +52,9 @@ You are a gorilla with no legs. Push off the floor and walls with your hands to 
 | Suit, right hand beam | Right grip + A, with your hand up like "stop" |
 | Suit, left hand beam | Left grip + X |
 | Suit, chest beam | Both grips + A |
+| Power Armor, fly | Hold grip + trigger + A on the right hand, or grip + trigger + X on the left. Your palm pushes you away from where it points: palms down goes up, palms back goes forward |
+| Get in a vehicle | Hold an empty hand at its door |
+| Put the builder's hammer or the donut away | B on the right hand, or HOLDABLE OBJECTS in the settings menu |
 | Settings menu | Y with nothing in your left hand. Turn HURT MYSELF on to let blades work on you |
 | Clear up everything lying around | Red DESPAWN button |
 | Change the dummy | NORMAL, FROZEN and FIGHTER buttons beside it |
@@ -66,6 +70,18 @@ The dummy talks. He is friendly when he sees you, and he cusses when you hurt hi
 
 The red suit grows a lost arm back in layers: bone, DNA, muscle, skin, fur, then the skin of the hand. The cat suit has claws and a pulse. There is a mirror to see yourself in.
 
+**Outside:** walk out of the door. There is a round road with sidewalks, houses and a runway.
+
+- **Supercar:** turn the wheel with your hands. The right trigger drives, the left one brakes and then backs up. Turn hard and it drifts. The red button on your left rolls the window down, and you can shoot out of it while the right trigger drives.
+- **Helicopter and jet:** the sign beside each one tells you how to fly it.
+- **Monkeys on the sidewalk:** point a gun at one and it gets scared and hands you build points. Shoot one and the others shout and duck. They can be knocked out too.
+
+**Levels:** building things gives you build points, and building by hand gives four times as many as the BUILD IT FOR ME button. Levels go up to 300.
+
+**Outfits:** pick one on the sign by the mirror: army, gangster, nerd, construction or big guy. The big guy holds a donut. Eat it by holding it at your mouth, and watch out after too many.
+
+Hit the dummy hard on the head and he is knocked out for a while.
+
 The board by the platform tells you each step: take the part from the shelf, heat it in the forge, hammer it on the anvil or squash it in the pressing machine, put it on the blue hologram, weld, wire, then press POWER UP. The star shield flies back by itself, and lets go after two seconds unless you squeeze. Blades get sharpened on the grinder.
 
 ## Opening it
@@ -74,7 +90,7 @@ Unity 6000.7.1f1 with Android support. Open `Assets/Scenes/Workshop.unity`.
 
 - **Iron Out > Build everything** makes the part prefabs, the player and the workshop scene again.
 - `play.sh` plays the game without a headset and checks it. `./play.sh gun,suit` runs only those checks.
-- The dummy's voice lines are in `Assets/Art/Resources/Voice/lines.txt`. `VoiceSource/make.ps1` speaks them with Windows and makes them deeper.
+- The dummy's voice lines are in `Assets/Art/Resources/Voice/lines.txt`. `VoiceSource/make.ps1` speaks the new ones with Windows and makes them deeper.
 - All models come from the Python files in `BlenderSource`, run with Blender 5.3.
 
 ## Credits
